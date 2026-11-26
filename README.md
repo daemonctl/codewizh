@@ -1,4 +1,4 @@
-# CodeWizh
+# <img src="./codewizh-bee.svg" width="48" height="48" align="middle" alt=""> CodeWizh
 
 CodeWizh is a local code intelligence tool for developers and coding agents.
 
