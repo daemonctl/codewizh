@@ -1,0 +1,1040 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f8f9f5" />
+    <meta
+      name="description"
+      content="Explore CodeWizh, a local code intelligence tool. Trace HTTP routes, find callers and tests, and download the CLI for macOS or Linux."
+    />
+    <title>CodeWizh — Local code intelligence</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f8f9f5;
+        --ink: #17261f;
+        --sub: #4e6055;
+        --line: #cbd3ca;
+        --green: #176143;
+        --lime: #dbff96;
+        --mono: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+        --sans: "Inter", "Helvetica Neue", Arial, sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 1.25rem;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font: 1rem/1.55 var(--sans);
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.22em;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      a:focus-visible,
+      button:focus-visible,
+      summary:focus-visible,
+      pre:focus-visible {
+        outline: 3px solid #347ce0;
+        outline-offset: 4px;
+      }
+      .wrap {
+        width: min(1240px, 90%);
+        margin: auto;
+      }
+      .skip {
+        position: absolute;
+        z-index: 5;
+        top: 0;
+        left: 0;
+        background: white;
+        padding: 0.6rem;
+        transform: translateY(-130%);
+      }
+      .skip:focus {
+        transform: none;
+      }
+      .header {
+        display: flex;
+        min-height: 85px;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+        gap: 2rem;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        text-decoration: none;
+        font-weight: 750;
+        font-size: 1.55rem;
+        letter-spacing: -0.07em;
+      }
+      .mark {
+        display: inline-block;
+        position: relative;
+        width: 34px;
+        height: 32px;
+        isolation: isolate;
+        flex: none;
+        background: #1d563e;
+        border-radius: 8px;
+      }
+      .mark:before,
+      .mark:after {
+        content: "";
+        position: absolute;
+        width: 9px;
+        height: 13px;
+        border: 2px solid var(--lime);
+        transform: skew(-17deg);
+        border-radius: 2px;
+      }
+      .mark:before {
+        top: 6px;
+        left: 8px;
+        border-right: 0;
+      }
+      .mark:after {
+        right: 7px;
+        bottom: 6px;
+        border-left: 0;
+      }
+      .header nav {
+        display: flex;
+        align-items: center;
+        gap: clamp(1rem, 3vw, 2.5rem);
+        margin-left: auto;
+      }
+      .header nav a,
+      .footer a {
+        font-weight: 550;
+        font-size: 0.94rem;
+        text-decoration: none;
+      }
+      .header nav a:hover,
+      .footer a:hover,
+      .text-link:hover {
+        color: var(--green);
+        text-decoration: underline;
+      }
+      .nav-git {
+        border: 1px solid #97a59a;
+        border-radius: 5px;
+        padding: 0.42rem 0.9rem;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+        align-items: center;
+        gap: clamp(2rem, 5.4vw, 5.3rem);
+        padding: clamp(3.2rem, 6.2vw, 6.2rem) 0 clamp(3rem, 5.6vw, 5.2rem);
+      }
+      .version {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.65rem;
+        font: 600 0.82rem/1.5 var(--mono);
+        color: var(--green);
+        text-decoration: none;
+      }
+      .version:hover {
+        text-decoration: underline;
+      }
+      .version:before {
+        content: "";
+        width: 1.8rem;
+        height: 2px;
+        background: currentColor;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-weight: 620;
+        letter-spacing: -0.067em;
+        line-height: 1.01;
+      }
+      h1 {
+        font-size: clamp(3.6rem, 5.8vw, 6rem);
+        margin: 1.2rem 0 1.35rem;
+      }
+      h1 span {
+        display: block;
+      }
+      h1 em {
+        font-family: "Instrument Serif", Baskerville, Georgia, serif;
+        color: var(--green);
+        font-weight: 400;
+        letter-spacing: -0.065em;
+      }
+      .intro {
+        font-size: clamp(1.06rem, 1.4vw, 1.23rem);
+        color: var(--sub);
+        max-width: 32rem;
+        line-height: 1.55;
+      }
+      .actions {
+        display: flex;
+        gap: 1.25rem;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 1.75rem;
+      }
+      .button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 6px;
+        background: var(--ink);
+        color: white;
+        padding: 0.8rem 1.25rem;
+        text-decoration: none;
+        font-weight: 650;
+      }
+      .button:hover {
+        background: var(--green);
+      }
+      .text-link {
+        font-weight: 600;
+      }
+      .map {
+        background: #102a22;
+        color: #f5f8ef;
+        border: 1px solid #183a2e;
+        border-radius: 13px;
+        overflow: hidden;
+        box-shadow: 0 12px 26px -22px #13261e;
+        min-width: 0;
+      }
+      .map-head,
+      .file-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.86rem 1.1rem;
+        gap: 0.5rem;
+      }
+      .map-head {
+        background: #153127;
+        border-bottom: 1px solid #395144;
+      }
+      .map-head strong {
+        font-size: 0.98rem;
+        font-weight: 600;
+      }
+      .map-head small,
+      .file-bar a,
+      .map-hint {
+        font: 0.8rem/1.45 var(--mono);
+      }
+      .map-head small {
+        color: #ccd9ca;
+      }
+      .map-body {
+        height: clamp(235px, 21vw, 300px);
+        position: relative;
+        isolation: isolate;
+        background-color: #102a22;
+        background-image:
+          radial-gradient(circle at 48% 60%, #36673c26, transparent 72%),
+          radial-gradient(#77917b55 0.85px, transparent 0.95px);
+        background-size:
+          100% 100%,
+          15px 15px;
+      }
+      .map canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        z-index: -1;
+      }
+      .node {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        transform: translate(-50%, -50%);
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45em;
+        white-space: nowrap;
+        text-decoration: none;
+        font: 550 clamp(0.76rem, 1.05vw, 0.92rem)/1.25 var(--mono);
+        padding: 0.47em 0.66em;
+        border: 1px solid #648873;
+        background: #183b2f;
+        border-radius: 5px;
+        color: #ecf5e8;
+      }
+      .node i {
+        font: 500 0.85em/1 var(--mono);
+        color: #b7d6bb;
+      }
+      .node.test {
+        border-style: dashed;
+      }
+      .node:hover,
+      .node[aria-current="true"] {
+        background: var(--lime);
+        color: #172d1c;
+        border-color: var(--lime);
+      }
+      .node:hover i,
+      .node[aria-current="true"] i {
+        color: #285638;
+      }
+      .file-bar {
+        justify-content: flex-start;
+        min-height: 65px;
+        align-items: flex-start;
+        flex-direction: column;
+        border-top: 1px solid #395144;
+        background: #142f25;
+        gap: 2px;
+      }
+      .file-bar a {
+        color: #dcf9a2;
+      }
+      .file-bar code {
+        font: 0.82rem/1.5 var(--mono);
+        color: #ecf3ea;
+        overflow-wrap: anywhere;
+      }
+      .map-hint {
+        display: block;
+        margin-top: 0.55rem;
+        color: var(--sub);
+      }
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-block: 1px solid var(--line);
+        padding: 1.6rem 0;
+        gap: 1.6rem;
+      }
+      .fact {
+        padding-right: 1.2rem;
+      }
+      .fact + .fact {
+        border-left: 1px solid var(--line);
+        padding-left: clamp(1.1rem, 3vw, 2.8rem);
+      }
+      .fact h2 {
+        line-height: 1.4;
+        font-weight: 650;
+        font-size: 1.14rem;
+        letter-spacing: -0.035em;
+        margin-bottom: 0.18rem;
+      }
+      .fact p {
+        font-size: 0.97rem;
+        color: var(--sub);
+        max-width: 32ch;
+      }
+      .section {
+        padding: clamp(3rem, 6.1vw, 5.5rem) 0;
+      }
+      .section-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.76fr) minmax(0, 1.24fr);
+        gap: clamp(2rem, 6.8vw, 6rem);
+        align-items: start;
+      }
+      h2 {
+        font-size: clamp(2.5rem, 4.3vw, 4.2rem);
+        line-height: 1.05;
+      }
+      .section-copy {
+        margin: 1.05rem 0;
+        color: var(--sub);
+        max-width: 39ch;
+      }
+      .section-copy code {
+        color: var(--ink);
+        font: 0.93em var(--mono);
+      }
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+        margin: 1.4rem 0 0.9rem;
+      }
+      .tabs button {
+        background: transparent;
+        border: 1px solid #aab5aa;
+        color: var(--sub);
+        padding: 0.4rem 0.8rem;
+        border-radius: 20px;
+        font-size: 0.9rem;
+      }
+      .tabs button[aria-pressed="true"] {
+        color: #fff;
+        background: var(--green);
+        border-color: var(--green);
+      }
+      .terminal {
+        background: #19251f;
+        border-radius: 10px;
+        color: #f4f6ed;
+        overflow: hidden;
+        min-width: 0;
+      }
+      .term-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: #24332a;
+        padding: 0.65rem 1.15rem;
+        border-bottom: 1px solid #3a493f;
+      }
+      .term-head span,
+      .copy {
+        font: 0.82rem/1.5 var(--mono);
+      }
+      .term-head span {
+        color: #cbd7cd;
+      }
+      .copy {
+        background: none;
+        border: 1px solid #71806f;
+        color: #edf3e7;
+        border-radius: 4px;
+        padding: 0.18rem 0.55rem;
+      }
+      .copy:hover {
+        border-color: var(--lime);
+        color: var(--lime);
+      }
+      .term-body {
+        padding: 1.25rem 1.15rem;
+        min-height: 205px;
+      }
+      pre,
+      code {
+        font-family: var(--mono);
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 0.89rem;
+        line-height: 1.65;
+      }
+      .command {
+        color: var(--lime);
+      }
+      .command:before {
+        content: "$ ";
+        color: #b4c1b6;
+      }
+      .output {
+        border-top: 1px solid #3d4c41;
+        margin-top: 0.9rem;
+        padding-top: 0.9rem;
+        color: #e4ece1;
+      }
+      .note {
+        margin-top: 0.8rem;
+        font-size: 0.9rem;
+        color: var(--sub);
+      }
+      .note a {
+        font-weight: 600;
+      }
+      .download {
+        background: #e9f0e5;
+        border-block: 1px solid #c8d4c5;
+      }
+      .download-table {
+        border-top: 1px solid #9baa99;
+      }
+      .package {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: clamp(0.6rem, 1.8vw, 1.5rem);
+        padding: 0.85rem 0;
+        border-bottom: 1px solid #b9c8b6;
+      }
+      .package strong,
+      .package small {
+        display: block;
+      }
+      .package strong {
+        font-weight: 650;
+      }
+      .package small {
+        color: var(--sub);
+        font-size: 0.85rem;
+      }
+      .archive {
+        font-weight: 650;
+      }
+      .hash {
+        font: 0.8rem var(--mono);
+      }
+      .pkg-note {
+        color: var(--sub);
+        font-size: 0.9rem;
+        margin: 0.8rem 0 0;
+      }
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.5rem;
+        flex-wrap: wrap;
+        padding: 1.7rem 0;
+      }
+      .footer .brand {
+        font-size: 1.2rem;
+      }
+      .footer .mark {
+        transform: scale(0.8);
+        margin-left: -3px;
+        margin-right: -3px;
+      }
+      .footer nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1.3rem;
+      }
+      .footer nav a {
+        font-size: 0.87rem;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 900px) {
+        .hero {
+          gap: 2rem;
+        }
+        .wrap {
+          width: 92%;
+        }
+        h1 {
+          font-size: clamp(3.05rem, 6.25vw, 4rem);
+        }
+        .node {
+          font-size: 0.76rem;
+        }
+        .section-grid {
+          gap: 2rem;
+        }
+      }
+      @media (max-width: 720px) {
+        .wrap {
+          width: 90%;
+        }
+        .header {
+          min-height: 66px;
+          gap: 0.5rem;
+        }
+        .brand {
+          font-size: 1.36rem;
+        }
+        .header nav {
+          gap: 0.9rem;
+        }
+        .header nav a {
+          font-size: 0.86rem;
+        }
+        .hero,
+        .section-grid {
+          grid-template-columns: 1fr;
+        }
+        .hero {
+          padding: 2.85rem 0 2rem;
+          gap: 1.9rem;
+        }
+        h1 {
+          font-size: clamp(3.35rem, 10.3vw, 4.6rem);
+          margin: 0.8rem 0 1rem;
+        }
+        .intro {
+          max-width: 38rem;
+        }
+        .actions {
+          margin-top: 1.25rem;
+        }
+        .map-body {
+          height: 260px;
+        }
+        .facts {
+          grid-template-columns: 1fr;
+          gap: 0;
+          padding: 0.35rem 0;
+        }
+        .fact,
+        .fact + .fact {
+          padding: 0.72rem 0;
+          border: 0;
+        }
+        .fact + .fact {
+          border-top: 1px solid var(--line);
+        }
+        .fact p,
+        .section-copy {
+          max-width: none;
+        }
+        .section-grid {
+          gap: 1.25rem;
+        }
+        .tabs {
+          margin: 0.85rem 0 0;
+        }
+        .term-body {
+          min-height: 0;
+        }
+        .footer {
+          gap: 0.7rem;
+        }
+      }
+      @media (max-width: 400px) {
+        .header nav {
+          gap: 0.65rem;
+        }
+        .nav-git {
+          padding: 0.3rem 0.45rem;
+        }
+        .node {
+          font-size: 0.73rem;
+        }
+        .map-head,
+        .file-bar {
+          padding-inline: 0.7rem;
+        }
+        .term-body,
+        .term-head {
+          padding-inline: 0.8rem;
+        }
+        .package {
+          gap: 0.55rem;
+        }
+        .archive {
+          font-size: 0.93rem;
+        }
+        .header nav .query-nav {
+          display: none;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap header">
+      <a class="brand" href="#main" aria-label="CodeWizh home"
+        ><span class="mark" aria-hidden="true"></span>CodeWizh</a
+      >
+      <nav aria-label="Main">
+        <a class="query-nav" href="#query">Try a query</a
+        ><a href="#downloads">Downloads</a
+        ><a class="nav-git" href="https://github.com/daemonctl/codewizh"
+          >GitHub</a
+        >
+      </nav>
+    </header>
+    <main id="main">
+      <section class="wrap hero" aria-labelledby="title">
+        <div>
+          <a
+            class="version"
+            href="https://github.com/daemonctl/codewizh/releases/tag/v1.0.0"
+            >CodeWizh v1.0.0</a
+          >
+          <h1 id="title">
+            <span>See where</span><span>your code <em>leads.</em></span>
+          </h1>
+          <p class="intro">
+            Follow an HTTP route through the functions it calls. Find the tests
+            that touch the same code. CodeWizh builds a searchable graph on your
+            machine, with a source line behind each connection.
+          </p>
+          <div class="actions">
+            <a class="button" href="#downloads">Download the CLI</a
+            ><a class="text-link" href="#query">Try a query</a>
+          </div>
+        </div>
+        <figure aria-labelledby="map-title">
+          <div class="map">
+            <div class="map-head">
+              <strong id="map-title">Repository map</strong
+              ><small>examples/records · Go</small>
+            </div>
+            <div class="map-body" id="graph">
+              <canvas aria-hidden="true"></canvas>
+              <a
+                class="node"
+                id="route"
+                aria-current="true"
+                style="--x: 25%; --y: 16%"
+                data-source='mux.HandleFunc("GET /records", WriteRecords)'
+                href="https://github.com/daemonctl/codewizh/blob/v1.0.0/examples/records/http.go#L10"
+                ><i aria-hidden="true">↳</i>GET /records</a
+              >
+              <a
+                class="node"
+                id="handler"
+                style="--x: 29%; --y: 44%"
+                data-source="func WriteRecords(w http.ResponseWriter, r *http.Request) {"
+                href="https://github.com/daemonctl/codewizh/blob/v1.0.0/examples/records/http.go#L5"
+                ><i aria-hidden="true">ƒ</i>WriteRecords</a
+              >
+              <a
+                class="node test"
+                id="test"
+                style="--x: 76%; --y: 32%"
+                data-source="func TestReadStore(t *testing.T) {"
+                href="https://github.com/daemonctl/codewizh/blob/v1.0.0/examples/records/store_test.go#L5"
+                ><i aria-hidden="true">◇</i>TestReadStore</a
+              >
+              <a
+                class="node"
+                id="store"
+                style="--x: 54%; --y: 67%"
+                data-source="func ReadStore() string {"
+                href="https://github.com/daemonctl/codewizh/blob/v1.0.0/examples/records/store.go#L5"
+                ><i aria-hidden="true">ƒ</i>ReadStore</a
+              >
+              <a
+                class="node"
+                id="clean"
+                style="--x: 78%; --y: 88%"
+                data-source="func Clean(value string) string { return value }"
+                href="https://github.com/daemonctl/codewizh/blob/v1.0.0/examples/records/store.go#L3"
+                ><i aria-hidden="true">ƒ</i>Clean</a
+              >
+            </div>
+            <div class="file-bar" aria-live="polite">
+              <a
+                id="source-link"
+                href="https://github.com/daemonctl/codewizh/blob/v1.0.0/examples/records/http.go#L10"
+                >http.go:10</a
+              ><code id="source-line"
+                >mux.HandleFunc("GET /records", WriteRecords)</code
+              >
+            </div>
+          </div>
+          <figcaption class="map-hint">
+            Select a symbol to inspect its source.
+          </figcaption>
+        </figure>
+      </section>
+      <div class="wrap facts">
+        <div class="fact">
+          <h2>Local by design</h2>
+          <p>
+            Index once in SQLite. Query offline and refresh the index after
+            edits.
+          </p>
+        </div>
+        <div class="fact">
+          <h2>Ten languages</h2>
+          <p>
+            Explore Python, Go, Java, JavaScript, TypeScript, C#, Kotlin, Rust,
+            C and C++.
+          </p>
+        </div>
+        <div class="fact">
+          <h2>Works with your agent</h2>
+          <p>Connect Claude Code or Codex to the same index through MCP.</p>
+        </div>
+      </div>
+      <section
+        id="query"
+        class="wrap section section-grid"
+        aria-labelledby="query-title"
+      >
+        <div>
+          <h2 id="query-title">Try a query.</h2>
+          <p class="section-copy">
+            Explore the Go example from the CodeWizh repository. Switch queries
+            to see the results returned by the v1.0.0 CLI.
+          </p>
+          <div
+            class="tabs"
+            id="queries"
+            role="group"
+            aria-label="Example queries"
+            hidden
+          >
+            <button type="button" data-key="path" aria-pressed="true">
+              Route path</button
+            ><button type="button" data-key="callers" aria-pressed="false">
+              Callers</button
+            ><button type="button" data-key="tests" aria-pressed="false">
+              Tests
+            </button>
+          </div>
+        </div>
+        <div>
+          <div class="terminal">
+            <div class="term-head">
+              <span>examples/records</span
+              ><button
+                type="button"
+                class="copy"
+                id="copy"
+                aria-label="Copy the query command"
+                hidden
+              >
+                Copy
+              </button>
+            </div>
+            <div class="term-body" aria-live="polite">
+              <pre class="command" id="command">
+codewizh path 'GET /records' Clean</pre>
+              <pre class="output" id="output">
+store.go:3  Clean
+  GET /records → WriteRecords  http.go:10  (Go_AST_net_http_registration)
+  WriteRecords → ReadStore  http.go:6  (go_scoped_call)
+  ReadStore → Clean  store.go:6  (go_scoped_call)</pre>
+            </div>
+          </div>
+          <p class="note">
+            To reproduce this result, open
+            <a
+              href="https://github.com/daemonctl/codewizh/tree/v1.0.0/examples/records"
+              >examples/records</a
+            >
+            in a local checkout, run <code>codewizh index</code>, then run the
+            query.
+          </p>
+        </div>
+      </section>
+      <section class="download" id="downloads" aria-labelledby="download-title">
+        <div class="wrap section section-grid">
+          <div>
+            <h2 id="download-title">Get CodeWizh.</h2>
+            <p class="section-copy">
+              Download the v1.0.0 archive and its checksum for your system. The
+              CLI, language workers and PDF support come in the package.
+            </p>
+            <a
+              class="text-link"
+              href="https://github.com/daemonctl/codewizh#verify-and-run"
+              >Verify and run the CLI</a
+            >
+          </div>
+          <div>
+            <div class="download-table">
+              <div class="package">
+                <div>
+                  <strong>macOS</strong><small>Apple Silicon · macOS 13+</small>
+                </div>
+                <a
+                  class="archive"
+                  aria-label="Download macOS Apple Silicon archive"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-macos-arm64.tar.gz"
+                  >Download</a
+                ><a
+                  class="hash"
+                  aria-label="macOS Apple Silicon SHA-256 checksum"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-macos-arm64.tar.gz.sha256"
+                  >SHA-256</a
+                >
+              </div>
+              <div class="package">
+                <div>
+                  <strong>Linux</strong><small>Intel or AMD · x86-64</small>
+                </div>
+                <a
+                  class="archive"
+                  aria-label="Download Linux x86-64 archive"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-amd64.tar.gz"
+                  >Download</a
+                ><a
+                  class="hash"
+                  aria-label="Linux x86-64 SHA-256 checksum"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-amd64.tar.gz.sha256"
+                  >SHA-256</a
+                >
+              </div>
+              <div class="package">
+                <div><strong>Linux</strong><small>ARM64 · AArch64</small></div>
+                <a
+                  class="archive"
+                  aria-label="Download Linux ARM64 archive"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-arm64.tar.gz"
+                  >Download</a
+                ><a
+                  class="hash"
+                  aria-label="Linux ARM64 SHA-256 checksum"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-arm64.tar.gz.sha256"
+                  >SHA-256</a
+                >
+              </div>
+            </div>
+            <p class="pkg-note">
+              Both Linux packages require glibc 2.28 or later.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap footer">
+      <a class="brand" href="#main"
+        ><span class="mark" aria-hidden="true"></span>CodeWizh</a
+      >
+      <nav aria-label="Resources">
+        <a href="https://github.com/daemonctl/codewizh#readme">Documentation</a
+        ><a href="https://github.com/daemonctl/codewizh/issues">Issues</a
+        ><a href="https://github.com/daemonctl/codewizh/blob/v1.0.0/LICENSE"
+          >MIT License</a
+        >
+      </nav>
+    </footer>
+    <script>
+      "use strict";
+      const graph = document.getElementById("graph");
+      const canvas = graph.querySelector("canvas");
+      const context = canvas.getContext("2d");
+      const edges = [
+        ["route", "handler"],
+        ["handler", "store"],
+        ["test", "store"],
+        ["store", "clean"],
+      ];
+      function drawGraph() {
+        if (!context) return;
+        const box = graph.getBoundingClientRect();
+        const scale = window.devicePixelRatio || 1;
+        canvas.width = Math.round(box.width * scale);
+        canvas.height = Math.round(box.height * scale);
+        context.setTransform(scale, 0, 0, scale, 0, 0);
+        for (const [from, to] of edges) {
+          const a = document.getElementById(from).getBoundingClientRect();
+          const b = document.getElementById(to).getBoundingClientRect();
+          const x1 = a.left + a.width / 2 - box.left;
+          const x2 = b.left + b.width / 2 - box.left;
+          const y1 = a.bottom - box.top,
+            y2 = b.top - box.top - 2,
+            mid = (y1 + y2) / 2;
+          context.lineWidth = 1.6;
+          context.strokeStyle = from === "test" ? "#9ab7a9" : "#b4dc87";
+          context.setLineDash(from === "test" ? [4, 3] : []);
+          context.beginPath();
+          context.moveTo(x1, y1);
+          context.bezierCurveTo(x1, mid + 5, x2, mid - 5, x2, y2 - 3);
+          context.stroke();
+          context.setLineDash([]);
+          context.beginPath();
+          context.moveTo(x2 - 3, y2 - 5);
+          context.lineTo(x2, y2);
+          context.lineTo(x2 + 3, y2 - 5);
+          context.stroke();
+        }
+      }
+      drawGraph();
+      if (window.ResizeObserver) new ResizeObserver(drawGraph).observe(graph);
+      else window.addEventListener("resize", drawGraph);
+      if (document.fonts) document.fonts.ready.then(drawGraph);
+      const sourceLink = document.getElementById("source-link");
+      const sourceLine = document.getElementById("source-line");
+      graph.addEventListener("click", (event) => {
+        const node = event.target.closest(".node");
+        if (
+          !node ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey
+        )
+          return;
+        event.preventDefault();
+        graph.querySelector("[aria-current]").removeAttribute("aria-current");
+        node.setAttribute("aria-current", "true");
+        sourceLink.href = node.href;
+        sourceLink.textContent = node.href.split("/").pop().replace("#L", ":");
+        sourceLine.textContent = node.dataset.source;
+      });
+      const command = document.getElementById("command"),
+        output = document.getElementById("output");
+      const examples = {
+        path: [command.textContent, output.textContent],
+        callers: [
+          "codewizh callers ReadStore",
+          [
+            "http.go:5  WriteRecords",
+            "store_test.go:5  TestReadStore",
+            "  WriteRecords → ReadStore  http.go:6  (go_scoped_call)",
+            "  TestReadStore → ReadStore  store_test.go:6  (go_scoped_call)",
+          ].join("\n"),
+        ],
+        tests: [
+          "codewizh tests store.go",
+          [
+            "store_test.go:5  TestReadStore",
+            "  TestReadStore → ReadStore  store_test.go:6  (go_scoped_call)",
+          ].join("\n"),
+        ],
+      };
+      const queries = document.getElementById("queries"),
+        copy = document.getElementById("copy");
+      queries.hidden = false;
+      queries.addEventListener("click", (event) => {
+        const button = event.target.closest("button");
+        if (!button) return;
+        for (const other of queries.querySelectorAll("button"))
+          other.setAttribute("aria-pressed", String(other === button));
+        [command.textContent, output.textContent] =
+          examples[button.dataset.key];
+        copy.textContent = "Copy";
+      });
+      if (navigator.clipboard && window.isSecureContext) {
+        copy.hidden = false;
+        let timer;
+        copy.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(command.textContent);
+            copy.textContent = "Copied";
+          } catch {
+            const range = document.createRange();
+            range.selectNodeContents(command);
+            const selection = window.getSelection();
+            selection.removeAllRanges();
+            selection.addRange(range);
+            copy.textContent = "Text selected";
+          }
+          clearTimeout(timer);
+          timer = setTimeout(() => {
+            copy.textContent = "Copy";
+          }, 2200);
+        });
+      }
+    </script>
+  </body>
+</html>
