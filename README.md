@@ -2,6 +2,8 @@
 
 CodeWizh is a local code intelligence tool for developers and coding agents.
 
+[Explore the CodeWizh website](https://daemonctl.github.io/codewizh/) to follow an interactive code map and try example queries.
+
 ## Download CodeWizh v1.0.0
 
 Download the archive **and** its SHA-256 file from the same row. Each archive includes Python, the language workers, and PDF support. Linux packages require glibc 2.28 or later.
