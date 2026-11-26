@@ -1,28 +1,67 @@
 # CodeWizh
 
-CodeWizh is a local code intelligence tool for developers and coding agents. Index a repository, then follow a change from an HTTP endpoint through its handlers and callers to the tests that cover it. Results include source files, line numbers and the rules used to resolve each relationship.
+CodeWizh is a local code intelligence tool for developers and coding agents.
 
-The index lives in SQLite on your machine. You can query it from the command line, export a report, or connect a coding agent through the Model Context Protocol (MCP).
+## Download CodeWizh v1.0.0
 
-## Install from source
+Download the archive **and** its SHA-256 file from the same row. Each archive includes Python, the language workers, and PDF support. Linux packages require glibc 2.28 or later.
 
-Use Python 3.12, Node.js 24 with npm, and Go 1.22 or later to build the package. Supported platforms are macOS 13 or later on Apple Silicon and Linux with glibc 2.28 or later on x86-64 or ARM64. Building downloads dependencies. The installed CLI can index and query code offline.
+| Platform | Archive | Checksum |
+| --- | --- | --- |
+| macOS 13+ · Apple Silicon | [codewizh-1.0.0-macos-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-macos-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-macos-arm64.tar.gz.sha256) |
+| Linux · Intel or AMD x86-64 | [codewizh-1.0.0-linux-amd64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-amd64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-amd64.tar.gz.sha256) |
+| Linux · ARM64 | [codewizh-1.0.0-linux-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-linux-arm64.tar.gz.sha256) |
+
+### Verify and run
+
+Open a terminal in the folder containing both downloads. Run the block for your system. A successful checksum check prints `OK`, then the archive is extracted and the CLI prints `1.0.0`.
+
+**macOS (Apple Silicon)**
 
 ```sh
-git clone https://github.com/daemonctl/codewizh.git
-cd codewizh
-python3.12 -m venv .venv
-. .venv/bin/activate
-python -m pip install '.[pdf]'
-codewizh --version
-codewizh doctor
+bundle=codewizh-1.0.0-macos-arm64
+shasum -a 256 -c "$bundle.tar.gz.sha256" &&
+  tar -xzf "$bundle.tar.gz" &&
+  export PATH="$PWD/$bundle/bin:$PATH" &&
+  codewizh --version
 ```
 
-The PDF extra installs the report renderer. For the CLI and HTML reports alone, use `python -m pip install .`.
+**Linux (x86-64 or ARM64)**
+
+```sh
+case "$(uname -m)" in
+  x86_64)        bundle=codewizh-1.0.0-linux-amd64 ;;
+  aarch64|arm64) bundle=codewizh-1.0.0-linux-arm64 ;;
+  *) printf 'Unsupported architecture: %s\n' "$(uname -m)" >&2; false ;;
+esac &&
+  sha256sum -c "$bundle.tar.gz.sha256" &&
+  tar -xzf "$bundle.tar.gz" &&
+  export PATH="$PWD/$bundle/bin:$PATH" &&
+  codewizh --version
+```
+
+### Run your first query
+
+In the same terminal, create a small example and ask which function calls `greet`.
+
+```sh
+demo=$(mktemp -d)
+cat > "$demo/greeting.py" <<'PYTHON'
+def greet():
+    return "Hello"
+
+def welcome():
+    return greet()
+PYTHON
+codewizh --repo "$demo" index
+codewizh --repo "$demo" callers greet
+```
+
+The result names `welcome` in `greeting.py`. To explore your own code, replace `"$demo"` with the path to your project and `greet` with one of its functions.
 
 ## Try it on a small repository
 
-The included Go example registers `GET /records`. Its handler calls `ReadStore`, which calls `Clean`. From the root of this checkout, run the following commands to see where the route is declared and how it reaches `Clean`.
+The Go example in this source repository registers `GET /records`. Its handler calls `ReadStore`, which calls `Clean`. From the root of this checkout, run the following commands to see where the route is declared and how it reaches `Clean`.
 
 ```sh
 codewizh --repo examples/records index
@@ -34,6 +73,10 @@ codewizh --repo examples/records callers Clean
 Replace `examples/records` with your own repository. Run `index` after edits to update the graph incrementally. Use `index --ref HEAD` to analyze a committed snapshot or `--store /path/to/indexes` before the command to choose where indexes are stored.
 
 ## Common queries
+
+Index a repository, then follow a change from an HTTP endpoint through its handlers and callers to the tests that cover it. Results include source files, line numbers and the rules used to resolve each relationship.
+
+The index lives in SQLite on your machine. You can query it from the command line, export a report, or connect a coding agent through the Model Context Protocol (MCP).
 
 | Question | Command inside an indexed repository |
 | --- | --- |
@@ -64,6 +107,22 @@ codewizh setup --agents claude,codex --updates session
 ```
 
 Setup writes the project's `.mcp.json` for Claude Code and `.codex/config.toml` for Codex. Open the project in your client and ask it to trace a symbol using CodeWizh. With session updates, the index refreshes while an agent session is running. To manage indexing yourself, choose `--updates manual`. To remove the agent configuration, run `codewizh uninstall` in the project.
+
+## Install from source
+
+Use Python 3.12, Node.js 24 with npm, and Go 1.22 or later to build the package. Supported platforms are macOS 13 or later on Apple Silicon and Linux with glibc 2.28 or later on x86-64 or ARM64. Building downloads dependencies. The installed CLI can index and query code offline.
+
+```sh
+git clone https://github.com/daemonctl/codewizh.git
+cd codewizh
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install '.[pdf]'
+codewizh --version
+codewizh doctor
+```
+
+The PDF extra installs the report renderer. For the CLI and HTML reports alone, use `python -m pip install .`.
 
 ## Issues and license
 
