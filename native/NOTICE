@@ -1,0 +1,4 @@
+The Java, Express and Go source adapters are distributed under the MIT License.
+Copyright (c) 2026 Korhan Herguner. See LICENSE.
+Third-party parser and Go standard library license texts accompany the compiled
+workers in codewizh/_native/THIRD-PARTY.txt.

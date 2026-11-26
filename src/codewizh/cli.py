@@ -1,0 +1,228 @@
+import argparse
+import json
+import sqlite3
+import sys
+from pathlib import Path
+
+from . import __version__
+from .graph import Graph
+from .query import OPERATIONS
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(
+        prog="codewizh", description="Query source-level evidence in a local codebase."
+    )
+    p.add_argument("--version", action="version", version=__version__)
+    source = p.add_mutually_exclusive_group()
+    source.add_argument("--workspace", help="customer-local workspace TOML manifest")
+    source.add_argument("--repo", default=".", help="worktree, Git repository or ZIP archive")
+    p.add_argument("--store", help="directory for isolated SQLite databases")
+    p.add_argument("--scope", default="local", help="opaque project/tenant scope")
+    cmds = p.add_subparsers(dest="command", required=True)
+
+    def command(name, *, parents=()):
+        parser = cmds.add_parser(name, parents=parents)
+        parser.add_argument("--json", action="store_true", help="emit versioned JSON")
+        return parser
+
+    pub = command("publish")
+    for key in ("tenant", "project", "directory"):
+        pub.add_argument("--" + key, required=True)
+    command("doctor")
+    setup = command("setup")
+    setup.add_argument("--agents", help="comma-separated project clients: claude,codex")
+    setup.add_argument("--updates", choices=("session", "background", "manual"))
+    command("uninstall")
+    command("watch")
+    explore = command("explore")
+    explore.add_argument("term")
+    explore.add_argument("--target")
+    explore.add_argument("--file")
+    explore.add_argument("--line", type=int)
+    index = command("index")
+    index.add_argument("--ref")
+    index.add_argument("--workers", type=int, choices=(1, 2), default=1)
+    index.add_argument("--full", action="store_true")
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--depth", type=int, default=5)
+    common.add_argument("--limit", type=int, default=50)
+    common.add_argument("--check", action="store_true", help="check the complete source manifest")
+    common.add_argument("--output", type=Path, help="save a frozen JSON result")
+    for action in OPERATIONS:
+        q = command(action, parents=[common])
+        if action != "status":
+            q.add_argument("term", nargs="?" if action in ("api", "changes") else None, default="")
+        if action in ("path", "why"):
+            q.add_argument("target", nargs=None if action == "path" else "?")
+            q.add_argument("--target-file", help="repository-relative file of the destination")
+            q.add_argument(
+                "--target-line",
+                type=int,
+                help="destination declaration start line in --target-file",
+            )
+        if action in ("context", "path", "why", "impact", "tests"):
+            q.add_argument("--cross-service", action="store_true")
+        if action == "context":
+            q.add_argument("--symbol")
+        if action == "find":
+            q.add_argument("--kind")
+        q.add_argument("--file")
+        if action not in ("status", "changes"):
+            q.add_argument("--line", type=int, help="declaration start line in --file (one-based)")
+    command("mcp")
+    report = command("report")
+    report.add_argument("input", type=Path)
+    report.add_argument("--format", choices=("json", "html", "pdf"), required=True)
+    report.add_argument("--output", type=Path, required=True)
+    args = p.parse_args(argv)
+    try:
+        if args.command == "report":
+            from .report import render
+
+            render(json.loads(args.input.read_bytes()), args.output, args.format)
+            return 0
+        if args.command == "doctor":
+            import importlib.util
+
+            from .agents import health
+            from .languages import available
+
+            result = {
+                "version": __version__,
+                "sqlite": sqlite3.sqlite_version,
+                "workers": available(),
+                "setup": health(Graph(args.repo, store=args.store, scope=args.scope)),
+                "pdf": bool(importlib.util.find_spec("reportlab")),
+            }
+        else:
+            if args.workspace:
+                from .workspace import Workspace
+
+                graph = Workspace(args.workspace, store=args.store, scope=args.scope)
+            else:
+                graph = Graph(args.repo, store=args.store, scope=args.scope)
+            if args.command == "mcp":
+                from .agents import session
+                from .mcp import serve
+
+                with session(graph):
+                    serve(graph)
+                return 0
+            if args.command in ("setup", "uninstall", "watch"):
+                import threading
+
+                from .agents import setup, watch
+
+                if args.workspace:
+                    raise ValueError("Agent configuration requires --repo")
+                if args.command == "watch":
+                    watch(graph, threading.Event(), "background")
+                    return 0
+                if (
+                    args.command == "setup"
+                    and args.updates is None
+                    and sys.stdin.isatty()
+                    and not args.json
+                ):
+                    from .agents import settings
+
+                    current = settings(graph).get("updates", "session")
+                    selected = input(
+                        f"Index updates [session / background / manual] (Enter = {current}): "
+                    ).strip()
+                    args.updates = selected or current
+                    if args.updates not in ("session", "background", "manual"):
+                        raise ValueError("Choose session, background or manual")
+                result = setup(
+                    graph,
+                    getattr(args, "agents", None),
+                    getattr(args, "updates", None),
+                    remove=args.command == "uninstall",
+                )
+            elif args.command == "explore":
+                from .mcp import explore
+
+                result = explore(
+                    graph, args.term, file=args.file, line=args.line, target=args.target
+                )
+            elif args.command == "publish":
+                if not args.workspace:
+                    raise ValueError("publish requires --workspace")
+                result = graph.publish(args.directory, args.tenant, args.project)
+            elif args.command == "index":
+                result = graph.index(ref=args.ref, workers=args.workers, full=args.full)
+            else:
+                result = graph.query(
+                    args.command,
+                    getattr(args, "term", ""),
+                    target=getattr(args, "target", None),
+                    target_file=getattr(args, "target_file", None),
+                    target_line=getattr(args, "target_line", None),
+                    kind=getattr(args, "kind", None),
+                    file=args.file,
+                    line=getattr(args, "line", None),
+                    cross_service=getattr(args, "cross_service", False),
+                    symbol=getattr(args, "symbol", None),
+                    depth=args.depth,
+                    limit=args.limit,
+                    check=args.check,
+                )
+                if args.output:
+                    from .report import render
+
+                    render(result, args.output, "json")
+        if args.json or args.command in (
+            "doctor",
+            "index",
+            "status",
+            "context",
+            "publish",
+            "setup",
+            "uninstall",
+            "explore",
+        ):
+            print(
+                json.dumps(
+                    result, ensure_ascii=False, indent=None if args.command == "context" else 2
+                )
+            )
+        else:
+            for row in result["rows"]:
+                print(
+                    f"{row.get('file', '')}:{row.get('line', '')}  {row.get('qualified') or row.get('name') or row.get('reason')}"
+                )
+            for path in result["paths"]:
+                for step in path["steps"]:
+                    print(
+                        f"  {step['from']} → {step['to']}  {step['file']}:{step['line']}  ({step['rule']})"
+                    )
+            if result.get("matched_origins") == 0:
+                print("Starting symbol was not found in the index.")
+            if args.command == "impact" and result["evidence"]:
+                from .report import evidence_label
+
+                print("Impact analysis limits")
+                for edge in result["evidence"]:
+                    print(
+                        f"  {edge['file']}:{edge['line']}  {edge['label']}  ({evidence_label(edge)})"
+                    )
+            if result["changedOnDisk"]:
+                print("Changed on disk: " + ", ".join(result["changedOnDisk"]), file=sys.stderr)
+            if result["truncated"]:
+                print("Result limited", file=sys.stderr)
+        return 0
+    except KeyboardInterrupt:
+        print("Index or query interrupted", file=sys.stderr)
+        return 130
+    except Exception as err:
+        import subprocess
+        import zipfile
+
+        if not isinstance(
+            err,
+            (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError, zipfile.BadZipFile),
+        ):
+            raise
+        print(f"codewizh: {err}", file=sys.stderr)
+        return 2
