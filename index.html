@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" sizes="any" href="./codewizh-bee.svg" />
     <meta name="theme-color" content="#f8f9f5" />
     <meta
       name="description"
@@ -81,35 +82,11 @@
         font-size: 1.55rem;
         letter-spacing: -0.07em;
       }
-      .mark {
-        display: inline-block;
-        position: relative;
-        width: 34px;
-        height: 32px;
-        isolation: isolate;
+      .brand-bee {
+        display: block;
         flex: none;
-        background: #1d563e;
-        border-radius: 8px;
-      }
-      .mark:before,
-      .mark:after {
-        content: "";
-        position: absolute;
-        width: 9px;
-        height: 13px;
-        border: 2px solid var(--lime);
-        transform: skew(-17deg);
-        border-radius: 2px;
-      }
-      .mark:before {
-        top: 6px;
-        left: 8px;
-        border-right: 0;
-      }
-      .mark:after {
-        right: 7px;
-        bottom: 6px;
-        border-left: 0;
+        width: 3.375rem;
+        height: auto;
       }
       .header nav {
         display: flex;
@@ -506,10 +483,8 @@
       .footer .brand {
         font-size: 1.2rem;
       }
-      .footer .mark {
-        transform: scale(0.8);
-        margin-left: -3px;
-        margin-right: -3px;
+      .footer .brand-bee {
+        width: 2.375rem;
       }
       .footer nav {
         display: flex;
@@ -557,6 +532,9 @@
         .header {
           min-height: 66px;
           gap: 0.5rem;
+        }
+        .header .brand-bee {
+          width: 2.625rem;
         }
         .brand {
           font-size: 1.36rem;
@@ -656,9 +634,10 @@
   <body>
     <a class="skip" href="#main">Skip to content</a>
     <header class="wrap header">
-      <a class="brand" href="#main" aria-label="CodeWizh home"
-        ><span class="mark" aria-hidden="true"></span>CodeWizh</a
-      >
+      <a class="brand" href="#main" aria-label="CodeWizh home">
+        <img class="brand-bee" src="./codewizh-bee.svg" width="256" height="256" alt="" />
+        CodeWizh
+      </a>
       <nav aria-label="Main">
         <a class="query-nav" href="#query">Try a query</a
         ><a href="#downloads">Downloads</a
@@ -906,9 +885,10 @@ store.go:3  Clean
       </section>
     </main>
     <footer class="wrap footer">
-      <a class="brand" href="#main"
-        ><span class="mark" aria-hidden="true"></span>CodeWizh</a
-      >
+      <a class="brand" href="#main">
+        <img class="brand-bee" src="./codewizh-bee.svg" width="256" height="256" alt="" />
+        CodeWizh
+      </a>
       <nav aria-label="Resources">
         <a href="https://github.com/daemonctl/codewizh#readme">Documentation</a
         ><a href="https://github.com/daemonctl/codewizh/issues">Issues</a
