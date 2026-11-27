@@ -41,14 +41,26 @@ def origin(url):
 
 
 class Workspace(Graph):
-    def __init__(self, manifest, *, store=None, scope="local"):
+    def __init__(self, manifest, *, store=None, scope="local", allow_roots=()):
         super().__init__(manifest, store=store, scope=scope)
-        self.db = self.db.with_suffix(".workspace.sqlite3")
+        roots = {self.source.parent}
+        for root in allow_roots:
+            directory = Path(root).resolve(strict=True)
+            if not directory.is_dir():
+                raise ValueError("An allowed service root must be a directory")
+            roots.add(directory)
+        self.allow_roots = sorted(roots)
+        identity = fingerprint([str(self.source), scope, [str(p) for p in self.allow_roots]])
+        self.db = self.store / (identity + ".workspace.sqlite3")
 
     def index(self, *, ref=None, workers=1, full=False):
         if ref:
             raise ValueError("Set ref per service in the workspace manifest")
-        config = tomllib.loads(self.source.read_text("utf-8"))
+        with self.source.open("rb") as stream:
+            manifest = stream.read(1024 * 1024 + 1)
+        if len(manifest) > 1024 * 1024:
+            raise ValueError("Workspace manifest exceeds 1 MiB")
+        config = tomllib.loads(manifest.decode("utf-8"))
         terms = config.get("terms", {})
         if (
             not isinstance(terms, dict)
@@ -59,9 +71,22 @@ class Workspace(Graph):
         services = config.get("services")
         if not isinstance(services, dict) or not 1 <= len(services) <= 64:
             raise ValueError("Expected 1–64 [services.NAME] entries")
-        self.store.mkdir(parents=True, exist_ok=True, mode=0o700)
+        paths = {}
+        for name, spec in services.items():
+            if (
+                not re.fullmatch(r"[A-Za-z0-9_-]+", name)
+                or not isinstance(spec, dict)
+                or not isinstance(spec.get("path"), str)
+            ):
+                raise ValueError("Invalid service name or path")
+            path = (self.source.parent / spec["path"]).resolve(strict=True)
+            if not any(path.is_relative_to(root) for root in self.allow_roots):
+                raise ValueError(f"Service {name} is outside allowed workspace roots")
+            paths[name] = path
+        self.check_store(create=True)
         with closing(sqlite3.connect(self.db, timeout=3, isolation_level=None)) as db:
             db.row_factory = sqlite3.Row
+            db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("BEGIN IMMEDIATE")
             for statement in SCHEMA.split(";"):
@@ -76,18 +101,13 @@ class Workspace(Graph):
             members, aliases = {}, []
             parsed = reused = 0
             for name, spec in sorted(services.items()):
-                if (
-                    not re.fullmatch(r"[A-Za-z0-9_-]+", name)
-                    or not isinstance(spec, dict)
-                    or not isinstance(spec.get("path"), str)
-                ):
-                    raise ValueError("Invalid service name or path")
-                path = (self.source.parent / spec["path"]).resolve(strict=True)
                 graph = Graph(
-                    path,
+                    paths[name],
                     store=self.store / "members",
                     scope=fingerprint([str(self.source), self.scope, name]),
                 )
+                if graph.source != paths[name]:
+                    raise ValueError("Workspace service path changed during indexing")
                 summary = graph.index(ref=spec.get("ref"), workers=workers, full=full)
                 members[name] = graph, summary, spec.get("ref")
                 parsed += summary["parsed_inputs"]
@@ -251,7 +271,9 @@ class Workspace(Graph):
     def publish(self, directory, tenant, project):
         """Export one immutable read model for an operator-managed volume."""
         tenant, project = str(UUID(tenant)), str(UUID(project))
-        root = Path(directory) / tenant
+        root = Path(directory).resolve() / tenant
+        if root.is_symlink():
+            raise ValueError("A tenant publication directory cannot be a symbolic link")
         root.mkdir(parents=True, exist_ok=True)
         target = root / (project + ".sqlite3")
         with self.reader() as source:

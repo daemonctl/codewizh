@@ -123,7 +123,7 @@ def serve(graph, stdin=None, stdout=None):
         else:
             msg["result"] = result
         with mutex:
-            out.write(json.dumps(msg, ensure_ascii=False) + "\n")
+            out.write(json.dumps(msg, ensure_ascii=True) + "\n")
             out.flush()
 
     def execute(id, name, args, cancel):
@@ -175,7 +175,7 @@ def serve(graph, stdin=None, stdout=None):
                 continue
             try:
                 msg = json.loads(line)
-            except (UnicodeError, ValueError):
+            except (ValueError, RecursionError):
                 reply(None, error=(-32700, "Invalid JSON"))
                 continue
             if (

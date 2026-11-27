@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
@@ -35,16 +36,44 @@ class Graph:
             raise ValueError("Scope must contain 1–256 characters")
         self.scope = scope
         base = self.source if self.source.is_dir() else self.source.parent
-        self.store = Path(store).resolve() if store else base / ".codewizh"
+        self.legacy_store = base / ".codewizh"
+        requested = Path(os.path.abspath(store)) if store else None
+        state = Path(os.environ.get("XDG_STATE_HOME", ""))
+        if not state.is_absolute():
+            state = Path.home() / ".local/state"
+        private = state.resolve() / "codewizh"
+        self.user_store = requested in (None, self.legacy_store, private)
+        self.store = private if self.user_store else requested.parent.resolve() / requested.name
+        if self.store.is_symlink():
+            raise ValueError("The index store must be an operator-owned directory")
         self.db = self.store / (fingerprint([str(self.source), scope]) + ".sqlite3")
+
+    def check_store(self, *, create=False):
+        if create:
+            self.store.mkdir(parents=True, exist_ok=True, mode=0o700)
+        if self.store.is_symlink():
+            raise ValueError("The index store cannot be a symbolic link")
+        if self.user_store and self.store.exists():
+            info = self.store.stat()
+            if info.st_uid != os.getuid() or info.st_mode & 0o077:
+                raise ValueError("The user index store must be owned by you and have mode 0700")
+        for base in (self.db, self.db.with_suffix(".java-cache")):
+            for suffix in ("", "-journal", "-wal", "-shm"):
+                path = base.with_name(base.name + suffix)
+                if path.is_symlink() or (
+                    path.exists() and (not path.is_file() or path.stat().st_nlink != 1)
+                ):
+                    raise ValueError("Unexpected index file type")
 
     @contextmanager
     def reader(self):
+        self.check_store()
         if not self.db.exists():
             raise ValueError("No index. Run codewizh index first.")
         conn = sqlite3.connect("file:" + quote(str(self.db)) + "?mode=ro", uri=True, timeout=3)
         with closing(conn):
             conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA trusted_schema=OFF")
             conn.execute("BEGIN")
             if not conn.execute("SELECT 1 FROM metadata WHERE key='snapshot'").fetchone():
                 raise ValueError("No completed index generation")
@@ -59,8 +88,9 @@ class Graph:
 
         if workers not in (1, 2):
             raise ValueError("workers must be 1 or 2")
-        self.store.mkdir(parents=True, exist_ok=True, mode=0o700)
+        self.check_store(create=True)
         with closing(sqlite3.connect(self.db, timeout=3, isolation_level=None)) as db:
+            db.execute("PRAGMA trusted_schema=OFF")
             db.execute("PRAGMA journal_mode=WAL")
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -330,6 +360,8 @@ class Graph:
         }
 
     def stale(self, db, files, *, all_files=False):
+        from .sources import read_work_file
+
         meta = dict(db.execute("SELECT key,value FROM metadata"))
         if meta["origin"] == "git":
             return []
@@ -344,14 +376,8 @@ class Graph:
             row = db.execute("SELECT digest FROM files WHERE path=?", (name,)).fetchone()
             if not row:
                 continue
-            path = self.source / name
-            if not path.is_file() or path.resolve() != path:
-                changed.append(name)
-                continue
-
-            with path.open("rb") as stream:
-                current = digest(stream.read(2 * 1024 * 1024 + 1))
-            if current != row[0]:
+            raw = read_work_file(self.source, name)
+            if raw is None or digest(raw) != row[0]:
                 changed.append(name)
         return changed
 

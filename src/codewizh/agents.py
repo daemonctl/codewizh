@@ -41,13 +41,17 @@ def read(path):
     return path.read_bytes() if path.is_file() else None
 
 
-def command(graph):
+def command(graph, *, legacy=False):
     exe = Path(sys.argv[0]).absolute()
-    return ([str(exe)] if exe.name == "codewizh" else [sys.executable, "-m", "codewizh"]) + [
+    if exe.name == "codewizh":
+        program = [str(exe)]
+    else:
+        program = [sys.executable, *([] if legacy else ["-I"]), "-m", "codewizh"]
+    return program + [
         "--repo",
         str(graph.source),
         "--store",
-        str(graph.store),
+        str(graph.legacy_store if legacy else graph.store),
         "--scope",
         graph.scope,
     ]
@@ -58,8 +62,39 @@ def state_file(graph):
 
 
 def settings(graph):
+    graph.check_store()
     raw = read(state_file(graph))
     return json.loads(raw) if raw else {}
+
+
+def legacy_settings(graph):
+    """Recognize only the exact client entries generated for this project by 1.0.0."""
+    import tomllib
+
+    if not graph.user_store:
+        return {}
+    cmd = command(graph, legacy=True)
+    entry = {"command": cmd[0], "args": [*cmd[1:], "mcp"]}
+    owned = []
+    for agent, file, key in (("claude", ".mcp.json", "mcpServers"),
+                             ("codex", ".codex/config.toml", "mcp_servers")):
+        raw = read(graph.source / file)
+        if raw is None:
+            continue
+        try:
+            doc = json.loads(raw) if agent == "claude" else tomllib.loads(raw.decode())
+            if doc.get(key, {}).get("codewizh") == entry:
+                owned.append(agent)
+        except (AttributeError, ValueError, RecursionError):
+            continue
+    if not owned:
+        return {}
+    mode = "session"
+    if sys.platform == "darwin" or sys.platform.startswith("linux"):
+        path, expected, _, _ = service(graph, cmd)
+        if read(path) == expected:
+            mode = "background"
+    return {"agents": owned, "updates": mode, "entry": entry, "created": []}
 
 
 def config(graph, agent, entry, previous, created):
@@ -137,10 +172,10 @@ def service(graph, cmd):
 def setup(graph, agents=None, updates=None, *, remove=False):
     if not graph.source.is_dir():
         raise ValueError("Agent setup requires a project directory")
-    graph.store.mkdir(parents=True, exist_ok=True, mode=0o700)
+    graph.check_store(create=True)
     with graph.db.with_suffix(".setup.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        old = settings(graph)
+        old = settings(graph) or legacy_settings(graph)
         selected = (
             list(dict.fromkeys(agents.split(",")))
             if agents is not None
@@ -278,7 +313,7 @@ def stamp(graph):
 
 def watch(graph, stop, mode, ready=None, interval=2):
     """Elect a session with flock. A surviving session takes over after exit or crash."""
-    graph.store.mkdir(parents=True, exist_ok=True, mode=0o700)
+    graph.check_store(create=True)
     with graph.db.with_suffix(".watch.lock").open("a") as lock:
         while not stop.is_set() and settings(graph).get("updates") == mode:
             try:

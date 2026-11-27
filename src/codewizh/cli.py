@@ -17,6 +17,8 @@ def main(argv=None):
     source = p.add_mutually_exclusive_group()
     source.add_argument("--workspace", help="customer-local workspace TOML manifest")
     source.add_argument("--repo", default=".", help="worktree, Git repository or ZIP archive")
+    p.add_argument("--allow-service-root", action="append", default=[], metavar="DIR",
+                   help="allow a workspace to index services under this additional directory")
     p.add_argument("--store", help="directory for isolated SQLite databases")
     p.add_argument("--scope", default="local", help="opaque project/tenant scope")
     cmds = p.add_subparsers(dest="command", required=True)
@@ -76,6 +78,8 @@ def main(argv=None):
     report.add_argument("--format", choices=("json", "html", "pdf"), required=True)
     report.add_argument("--output", type=Path, required=True)
     args = p.parse_args(argv)
+    if args.allow_service_root and not args.workspace:
+        p.error("--allow-service-root requires --workspace")
     try:
         if args.command == "report":
             from .report import render
@@ -99,7 +103,8 @@ def main(argv=None):
             if args.workspace:
                 from .workspace import Workspace
 
-                graph = Workspace(args.workspace, store=args.store, scope=args.scope)
+                graph = Workspace(args.workspace, store=args.store, scope=args.scope,
+                                  allow_roots=args.allow_service_root)
             else:
                 graph = Graph(args.repo, store=args.store, scope=args.scope)
             if args.command == "mcp":

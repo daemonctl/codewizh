@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
-import subprocess
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -14,6 +14,9 @@ from .identity import digest, fingerprint
 MAX_FILES = 12_000
 MAX_FILE = 2 * 1024 * 1024
 MAX_TOTAL = 48 * 1024 * 1024
+MAX_ZIP_BYTES = 96 * 1024 * 1024
+MAX_ZIP_DIRECTORY = 8 * 1024 * 1024
+MAX_ZIP_ENTRIES = 48_000
 SKIP = {
     ".git",
     ".codegraph",
@@ -82,14 +85,32 @@ class Snapshot:
     identity: str
 
 
-def git(root, *args, data=None, check=True):
-    return subprocess.run(
-        ["git", "-C", str(root), *args],
-        input=data,
-        capture_output=True,
-        timeout=60,
-        check=check,
-    )
+def read_work_file(root, name):
+    """Read an ordinary source file through directory handles rooted in the checkout."""
+    if not valid_name(name):
+        return None
+    parts = name.split("/")
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    parent = os.open(root, directory_flags)
+    try:
+        for part in parts[:-1]:
+            child = os.open(part, directory_flags, dir_fd=parent)
+            os.close(parent)
+            parent = child
+        fd = os.open(parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                return None
+            with os.fdopen(fd, "rb", closefd=False) as stream:
+                return stream.read(MAX_FILE + 1)
+        finally:
+            os.close(fd)
+    except OSError as exc:
+        if exc.errno in (errno.ENOENT, errno.ENOTDIR, errno.ELOOP, errno.ENXIO):
+            return None
+        raise
+    finally:
+        os.close(parent)
 
 
 def git_tree(root, ref):
@@ -141,32 +162,65 @@ def work_paths(root):
     if not any((parent / ".git").exists() for parent in (root, *root.parents)):
         yield from disk_paths(root)
         return
-    try:
-        managed = git(root, "rev-parse", "--is-inside-work-tree", check=False)
-    except FileNotFoundError:
-        managed = None
-    if managed and managed.stdout.strip() == b"true":
-        if git(root, "check-ignore", "-q", "--", ".", check=False).returncode == 0:
-            yield from disk_paths(root)
-        else:
-            raw = git(root, "ls-files", "-co", "--exclude-standard", "-z", "--", ".").stdout
-            yield from sorted({os.fsdecode(p) for p in raw.split(b"\0") if p})
-        return
+    # Read the index and ignore rules without invoking repository-configured Git helpers.
     from dulwich.ignore import IgnoreFilterManager
     from dulwich.repo import Repo
 
     with Repo.discover(root) as repo:
+        if repo.bare:
+            return
         repo_root = Path(repo.path).resolve()
         manager = IgnoreFilterManager.from_repo(repo)
         rel = root.relative_to(repo_root).as_posix()
         if rel != "." and manager.is_ignored(rel + "/"):
             yield from disk_paths(root)
             return
-        tracked = {os.fsdecode(p) for p in repo.open_index()}
+        tracked = repo.open_index()
         for name in disk_paths(root):
             relative = (root / name).relative_to(repo_root).as_posix()
-            if relative in tracked or not manager.is_ignored(relative):
+            if os.fsencode(relative) in tracked or not manager.is_ignored(relative):
                 yield name
+
+
+def zip_contents(source):
+    if not source.is_file():
+        raise ValueError("Expected a regular ZIP archive")
+    contents = {}
+    total = 0
+    with source.open("rb") as stream:
+        if os.fstat(stream.fileno()).st_size > MAX_ZIP_BYTES:
+            raise ValueError("ZIP archive exceeds input limit")
+        # ZipFile constructs all entries up front. Inspect the bounded end record first,
+        # including the ZIP64 values interpreted by the same standard-library reader.
+        end = zipfile._EndRecData(stream)
+        if end is None:
+            raise zipfile.BadZipFile("Missing ZIP directory")
+        if (end[zipfile._ECD_ENTRIES_TOTAL] > MAX_ZIP_ENTRIES
+                or end[zipfile._ECD_SIZE] > MAX_ZIP_DIRECTORY):
+            raise ValueError("ZIP directory exceeds input limit")
+        with zipfile.ZipFile(stream) as archive:
+            if len(archive.filelist) > MAX_ZIP_ENTRIES:
+                raise ValueError("ZIP entry count exceeds input limit")
+            for item in archive.infolist():
+                name = item.filename.rstrip("/")
+                if not valid_name(name):
+                    raise ValueError(f"Invalid archive member: {name!r}")
+                mode = stat.S_IFMT(item.external_attr >> 16)
+                if item.is_dir() or mode not in (0, stat.S_IFREG) or not language(name):
+                    continue
+                if name in contents:
+                    raise ValueError(f"Duplicate archive member: {name}")
+                if item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                    raise ValueError("Source ZIP members must use Store or Deflate")
+                check_bounds(name, item.file_size, total + item.file_size, len(contents) + 1)
+                with archive.open(item) as entry:
+                    raw = entry.read(MAX_FILE + 1)
+                total += len(raw)
+                check_bounds(name, len(raw), total, len(contents) + 1)
+                if len(raw) != item.file_size:
+                    raise ValueError("Incomplete ZIP member")
+                contents[name] = raw
+    return contents
 
 
 def read_snapshot(source: Path, ref: str | None = None) -> Snapshot:
@@ -182,33 +236,14 @@ def read_snapshot(source: Path, ref: str | None = None) -> Snapshot:
         for name in work_paths(source):
             if not language(name) or not valid_name(name):
                 continue
-            path = source / name
-            if (
-                not path.is_file()
-                or path.resolve() != path
-                or not stat.S_ISREG(path.stat().st_mode)
-            ):
+            raw = read_work_file(source, name)
+            if raw is None:
                 continue
-            # Bound the actual read even when the file changes during enumeration.
-            with path.open("rb") as stream:
-                raw = stream.read(MAX_FILE + 1)
             total += len(raw)
             check_bounds(name, len(raw), total, len(contents) + 1)
             contents[name] = raw
     else:
         origin = "zip"
-        with zipfile.ZipFile(source) as archive:
-            for item in archive.infolist():
-                name = item.filename.rstrip("/")
-                if not valid_name(name):
-                    raise ValueError(f"Invalid archive member: {name!r}")
-                mode = stat.S_IFMT(item.external_attr >> 16)
-                if item.is_dir() or mode not in (0, stat.S_IFREG) or not language(name):
-                    continue
-                if name in contents:
-                    raise ValueError(f"Duplicate archive member: {name}")
-                total += item.file_size
-                check_bounds(name, item.file_size, total, len(contents) + 1)
-                contents[name] = archive.read(item)
+        contents = zip_contents(source)
     manifest = {name: digest(raw) for name, raw in contents.items()}
     return Snapshot(origin, revision, contents, manifest, fingerprint(manifest))

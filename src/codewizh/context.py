@@ -4,7 +4,7 @@ import json
 import re
 
 from .identity import digest
-from .sources import read_snapshot, valid_name
+from .sources import read_snapshot, read_work_file
 
 STOP = set("the and for find trace show change inspect ile için incele hangi nasıl bir".split())
 
@@ -164,11 +164,9 @@ def collect(graph, db, result, task, file, line, symbol, cross, limit, expired):
                     snapshot = read_snapshot(graph.source, result["revision"])
                 raw = snapshot.contents.get(path, b"")
             else:
-                source = graph.source / path
-                if not valid_name(path) or source.resolve() != source or not source.is_file():
+                raw = read_work_file(graph.source, path)
+                if raw is None:
                     continue
-                with source.open("rb") as stream:
-                    raw = stream.read(2 * 1024 * 1024 + 1)
             if (
                 digest(raw)
                 != db.execute("SELECT digest FROM files WHERE path=?", (path,)).fetchone()[0]

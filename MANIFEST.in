@@ -2,3 +2,4 @@ include LICENSE README.md native/NOTICE tools/build_native.py
 recursive-include native *.go go.mod *.mjs package.json package-lock.json
 prune native/js/node_modules
 recursive-include examples/records *.go go.mod
+include tools/install.sh release-keys/codewizh-public.pem
