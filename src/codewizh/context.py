@@ -4,6 +4,7 @@ import json
 import re
 
 from .identity import digest
+from .query import at_declaration
 from .sources import read_snapshot, read_work_file
 
 STOP = set("the and for find trace show change inspect ile için incele hangi nasıl bir".split())
@@ -70,8 +71,9 @@ def collect(graph, db, result, task, file, line, symbol, cross, limit, expired):
         clauses.append("(name=? OR id=?)")
         params.extend((symbol, symbol))
     if line is not None:
-        clauses.append("line=?")
-        params.append(line)
+        predicate, values = at_declaration(db, line)
+        clauses.append(predicate)
+        params.extend(values)
     where = " WHERE " + " AND ".join(clauses) if clauses else ""
     for node in db.execute(
         "SELECT id,name,file,line,end,kind,snippet,test FROM nodes"
@@ -139,6 +141,7 @@ def collect(graph, db, result, task, file, line, symbol, cross, limit, expired):
         candidates.extend((node, "source_match") for *_, node in ranked[2:])
     seen = set()
     snapshot = None
+    has_declarations = db.execute("PRAGMA user_version").fetchone()[0] >= 3
     for node, reason in candidates:
         path = node["file"]
         if len(result["changedOnDisk"]) >= 32:
@@ -150,6 +153,16 @@ def collect(graph, db, result, task, file, line, symbol, cross, limit, expired):
             result["truncated"] = True
             break
         start = node["line"]
+        declaration = (
+            db.execute("SELECT line FROM declaration_lines WHERE id=?", (node["id"],)).fetchone()
+            if has_declarations
+            else None
+        )
+        if declaration and path.endswith(".java"):
+            # Existing indexes and current indexes store the same two anchors
+            # in opposite order. The excerpt always starts at the modifiers.
+            start, name_line = sorted((start, declaration[0]))
+            declaration = (name_line,)
         if result["origin"] == "analysis":
             lines = (
                 db.execute("SELECT content FROM excerpts WHERE id=?", (node["id"],))
@@ -186,6 +199,8 @@ def collect(graph, db, result, task, file, line, symbol, cross, limit, expired):
                 reason=reason,
                 snippet="\n".join(lines),
             )
+            if declaration and declaration[0] != start:
+                record["declaration_line"] = declaration[0]
             output = [*result["rows"], record]
             if len(json.dumps({**result, "rows": output}, ensure_ascii=False).encode()) <= 23500:
                 break

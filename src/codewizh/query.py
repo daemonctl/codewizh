@@ -23,6 +23,15 @@ def endpoint_label(node):
     return node["name"] if node["kind"] == "api" else node["qualified"]
 
 
+def at_declaration(db, line):
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+        return (
+            "(line=? OR EXISTS(SELECT 1 FROM declaration_lines AS d WHERE d.id=nodes.id AND d.line=?))",
+            (line, line),
+        )
+    return "line=?", (line,)
+
+
 def query(
     graph,
     db,
@@ -135,12 +144,9 @@ def query(
             clause += " AND file=?"
             args += (scoped,)
         if declaration_line is not None:
-            if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
-                clause += " AND (line=? OR EXISTS(SELECT 1 FROM declaration_lines AS d WHERE d.id=nodes.id AND d.line=?))"
-                args += (declaration_line, declaration_line)
-            else:
-                clause += " AND line=?"
-                args += (declaration_line,)
+            predicate, values = at_declaration(db, declaration_line)
+            clause += " AND " + predicate
+            args += values
         return fetch(
             f"SELECT {NODE_FIELDS} FROM nodes WHERE {clause} ORDER BY file,line,id", args, count
         )

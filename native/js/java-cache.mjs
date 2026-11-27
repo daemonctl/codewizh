@@ -6,6 +6,7 @@ import { deserialize, serialize } from "node:v8";
 
 export function openFileCache({ path, version, full, previous, generation, changed }) {
   const db = new DatabaseSync(path);
+  db.exec("PRAGMA trusted_schema=OFF");
   db.exec("CREATE TABLE IF NOT EXISTS facts(path TEXT PRIMARY KEY, digest TEXT, data BLOB); BEGIN");
   db.exec("CREATE TABLE IF NOT EXISTS declarations(path TEXT PRIMARY KEY, digest TEXT, data BLOB, leaf TEXT); CREATE TABLE IF NOT EXISTS generation(id INTEGER PRIMARY KEY, digest TEXT)");
   const header = db.prepare("SELECT data FROM declarations WHERE path=? AND digest=?");

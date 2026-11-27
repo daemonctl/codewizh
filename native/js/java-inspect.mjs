@@ -534,6 +534,7 @@ export function javaModules(sources, { sourceOffsets = false, fileCache, stats, 
         if (matches.length === 1) cls.module.function_edges.push({from: cls.module.path, to: base.module.path, from_symbol: method.symbol.qualified_name, to_symbol: matches[0].symbol.qualified_name, line: method.symbol.line, target_line: matches[0].symbol.line, kind: "implements", provenance: "java_local_type_declaration"});
       }
       let mappings = method.annotations.map(a => mapping(a, routeConstants, cls.imports)).filter(Boolean);
+      const ownMappings = mappings.length > 0;
       const graphRoutes = method.annotations.map(a => graphql(cls, method, a)).filter(Boolean);
       cls.module.endpoints.push(...graphRoutes);
       if (!graphRoutes.length && method.annotations.some(a => /^(DgsData|DgsQuery|DgsMutation)$/.test(a.name))) {
@@ -552,7 +553,7 @@ export function javaModules(sources, { sourceOffsets = false, fileCache, stats, 
         if ([...(classMapping?.paths ?? [""]), ...map.paths].some(p => p === null)) {
           cls.module.findings.push({ file: cls.module.path, line: method.symbol.line, reason: "spring_route_expression_unresolved" }); continue;
         }
-        for (const prefix of classMapping?.paths ?? [""]) for (const suffix of map.paths) for (const verb of map.methods) cls.module.endpoints.push({ path: ("/" + prefix + "/" + suffix).replace(/\/{2,}/g, "/").replace(/\/$/, "") || "/", method: verb, line: method.symbol.line, kind: "server_route", handler_symbol: method.symbol.qualified_name, handler_line: method.symbol.line, handler_end: method.symbol.end, path_resolution: "bounded_source_expression", provenance: "spring_annotation" });
+        for (const prefix of classMapping?.paths ?? [""]) for (const suffix of map.paths) for (const verb of map.methods) cls.module.endpoints.push({ path: ("/" + prefix + "/" + suffix).replace(/\/{2,}/g, "/").replace(/\/$/, "") || "/", method: verb, line: ownMappings ? map.line : method.symbol.line, kind: "server_route", handler_symbol: method.symbol.qualified_name, handler_line: method.symbol.name_line, handler_end: method.symbol.end, path_resolution: "bounded_source_expression", provenance: "spring_annotation" });
       }
       if (!mappings.length && cls.parents.some(p => /Api$/.test(p) && !resolveClass(cls, p).length)) {
         const matches = operations.filter(o => o.operation === method.symbol.name && cls.parents.includes(simple(o.api)) && cls.imports.some(i => i.specifier === o.api) && (o.root === "." || cls.module.path.startsWith(o.root + "/")));

@@ -76,18 +76,22 @@ def link(units, contents, *, external_symbols=()):
             key = (s["qualified"], s["kind"], s["signature"])
             seen[key] += 1
             sid = fingerprint([file, *key, seen[key]])[:32]
-            line, end = s["line"], s["end"]
+            start, end = s["line"], s["end"]
+            line = s.get("name_line", start) if file.endswith(".java") else start
             snippet = lines[line - 1][:400] if 0 < line <= len(lines) else ""
-            body = "\n".join(lines[max(0, line - 1) : end])
+            body = "\n".join(lines[max(0, start - 1) : end])
             node = {
                 **s,
+                "line": line,
                 "id": sid,
                 "file": file,
                 "snippet": snippet,
                 "body_hash": fingerprint(body),
             }
+            if line != start:
+                node["span_start"] = start
             nodes.append(node)
-            spans[sid] = (line, end)
+            spans[sid] = (start, end)
             if s["kind"] != "overload":
                 names[file, s["qualified"]].append(sid)
         diagnostics.extend({"file": file, **d} for d in u["diagnostics"])

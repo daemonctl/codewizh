@@ -40,7 +40,7 @@ def resolve(db, old, *, route=False):
         if (
             route
             or candidate["file"] == old["file"]
-            or (old["body_hash"] and candidate["body_hash"] == old["body_hash"])
+            or (old.get("body_hash") and candidate["body_hash"] == old["body_hash"])
         ):
             return candidate, "matched"
         return None, "ambiguous"

@@ -31,7 +31,9 @@ def main(argv=None):
     pub = command("publish")
     for key in ("tenant", "project", "directory"):
         pub.add_argument("--" + key, required=True)
-    command("doctor")
+    command("doctor").add_argument(
+        "--agents", action="store_true", help="probe project MCP and client visibility"
+    )
     setup = command("setup")
     setup.add_argument("--agents", help="comma-separated project clients: claude,codex")
     setup.add_argument("--updates", choices=("session", "background", "manual"))
@@ -73,18 +75,223 @@ def main(argv=None):
         if action not in ("status", "changes"):
             q.add_argument("--line", type=int, help="declaration start line in --file (one-based)")
     command("mcp")
+    deployment = command("deployment").add_subparsers(dest="deployment_op", required=True)
+    record = deployment.add_parser("record")
+    record.add_argument("--inventory", type=Path, required=True)
+    record.add_argument("--environment", required=True)
+    record.add_argument("--service", required=True)
+    record.add_argument("--sequence", required=True, type=int)
+    record.add_argument("--deployment-id", required=True)
+    record.add_argument("--status", choices=("pending", "success", "failed"), required=True)
+    record.add_argument("--commit")
+    review = command("review")
+    review.add_argument(
+        "--register",
+        action="store_true",
+        help="make this frozen report available to project agents",
+    )
+    import_report = command("review-import")
+    import_report.add_argument(
+        "report", type=Path, help="frozen JSON report from the trusted CI run"
+    )
+    review.add_argument("--inventory-ref", help="full commit of the customer inventory repository")
+    review.add_argument("--base", required=True, help="base Git revision")
+    review.add_argument("--head", required=True, help="head Git revision")
+    review.add_argument("--rules", type=Path, help="trusted architecture policy TOML")
+    review.add_argument("--ci", type=Path, help="trusted codewizh.ci.v1 receipt")
+
+    storage = review.add_mutually_exclusive_group()
+    storage.add_argument(
+        "--ephemeral", action="store_true", help="discard review progress at the end of the run"
+    )
+    storage.add_argument(
+        "--checkpoint", type=Path, help="directory for revision-specific local review progress"
+    )
+    review.add_argument(
+        "--budget", type=int, default=None, help="maximum graph pages to visit this run"
+    )
+    review.add_argument("--route", help="advance only this exact API and directly linked tests")
+    review.add_argument(
+        "--coverage",
+        type=Path,
+        action="append",
+        help="trusted commit-bound coverage receipt (repeatable)",
+    )
+    review.add_argument("--flows", type=Path, help="project flows response")
+    review.add_argument("--contract", help="OpenAPI JSON path at both revisions")
+    review.add_argument("--services", type=Path, help="local consumer workspace manifest")
+    review.add_argument(
+        "--deployments",
+        type=Path,
+        help="local deployment manifest with installed commits per environment",
+    )
+    review.add_argument(
+        "--require-environment",
+        action="append",
+        default=[],
+        metavar="NAME",
+        help="exit 1 for an incompatible or unverified named environment (repeatable)",
+    )
+    review.add_argument("--producer", help="name of the reviewed service in the manifest")
+    review.add_argument("--output", type=Path, help="write frozen review JSON")
+    review.add_argument("--html", type=Path, help="write offline HTML")
+    review.add_argument("--summary", type=Path, help="write GitHub job summary")
+    review.add_argument(
+        "--fail-on-new", action="store_true", help="exit 1 for new policy violations"
+    )
+    receipt = command("ci-receipt")
+    receipt.add_argument("--junit", required=True, type=Path)
+    receipt.add_argument("--commit", required=True, help="full SHA tested by the CI producer")
+    receipt.add_argument("--output", required=True, type=Path)
+    cov = command("coverage-receipt")
+    cov.add_argument("--commit", required=True, help="full SHA of the tested checkout")
+    formats = cov.add_mutually_exclusive_group(required=True)
+    formats.add_argument(
+        "--python-json", type=Path, help="coverage.py JSON with optional pytest contexts"
+    )
+    formats.add_argument("--jacoco", type=Path, help="JaCoCo XML")
+    cov.add_argument(
+        "--source-root", default=".", help="source or measurement root relative to --repo"
+    )
+    cov.add_argument("--output", type=Path, required=True)
     report = command("report")
     report.add_argument("input", type=Path)
     report.add_argument("--format", choices=("json", "html", "pdf"), required=True)
     report.add_argument("--output", type=Path, required=True)
     args = p.parse_args(argv)
-    if args.allow_service_root and not args.workspace:
-        p.error("--allow-service-root requires --workspace")
+    if args.allow_service_root and not (args.workspace or (args.command == "review" and args.services)):
+        p.error("--allow-service-root requires --workspace or review --services")
     try:
+        if args.command == "review-import":
+            from .agent_evidence import REPORT_MAX, register
+
+            if args.workspace:
+                raise ValueError("Register the report for its Git --repo")
+            with args.report.open("rb") as stream:
+                receipt = register(
+                    Graph(args.repo, store=args.store, scope=args.scope),
+                    stream.read(REPORT_MAX + 1),
+                )
+            print(json.dumps(receipt))
+            return 0
+        if args.command == "deployment":
+            from .deployment_record import record
+
+            result = record(
+                args.inventory,
+                args.environment,
+                args.service,
+                args.sequence,
+                args.deployment_id,
+                args.status,
+                args.commit,
+            )
+            print(json.dumps(result))
+            return 0
+        if args.command in ("ci-receipt", "coverage-receipt", "review"):
+            import tempfile
+
+            from .report import write_atomic
+            from .review import compare
+            from .review_ci import junit_receipt
+            from .review_output import render_review
+
+            if args.workspace:
+                raise ValueError("Review a Git --repo; use --services for registered consumers")
+            if args.command == "review":
+                from .review_progress import local_cache
+
+                if args.require_environment and not args.deployments:
+                    raise ValueError("--require-environment requires --deployments")
+                checkpoint = args.checkpoint
+                if checkpoint is None and not args.ephemeral:
+                    checkpoint = local_cache()
+                result = compare(
+                    args.repo,
+                    args.base,
+                    args.head,
+                    rules=args.rules,
+                    flows=args.flows,
+                    ci=args.ci,
+                    contract=args.contract,
+                    services=args.services,
+                    allow_roots=args.allow_service_root,
+                    producer=args.producer,
+                    deployments=args.deployments,
+                    inventory_ref=args.inventory_ref,
+                    scope=args.scope,
+                    checkpoint=checkpoint,
+                    budget=args.budget,
+                    route=args.route,
+                    coverage=args.coverage,
+                )
+                env_states = {
+                    r["name"]: r["status"]
+                    for r in (result["contract"] or {}).get("environments", [])
+                }
+                if missing := set(args.require_environment) - env_states.keys():
+                    raise ValueError("Unknown required environment: " + ", ".join(sorted(missing)))
+                blocked = any(
+                    env_states[n] != "no_break_observed" for n in args.require_environment
+                )
+                result["progress"]["storage"] = (
+                    "local_checkpoint" if checkpoint is not None else "temporary"
+                )
+                for fmt in ("html", "summary"):
+                    if path := getattr(args, fmt):
+                        render_review(result, path, fmt)
+            elif args.command == "coverage-receipt":
+                from .review_coverage import coverage_receipt
+
+                result = coverage_receipt(
+                    args.repo,
+                    args.commit,
+                    python_json=args.python_json,
+                    jacoco=args.jacoco,
+                    source_root=args.source_root,
+                )
+            else:
+                with tempfile.TemporaryDirectory(prefix="codewizh-ci-") as temp:
+                    result = junit_receipt(
+                        Graph(args.repo, store=temp, scope=args.scope), args.junit, args.commit
+                    )
+            encoded = json.dumps(result, ensure_ascii=False, indent=2)
+            if args.command == "review" and args.register:
+                from .agent_evidence import register
+
+                registration = register(
+                    Graph(args.repo, store=args.store, scope=args.scope), (encoded + "\n").encode()
+                )
+                print("CodeWizh review ID " + registration["review_id"], file=sys.stderr)
+            if args.output:
+                write_atomic(args.output, lambda f: f.write_text(encoded + "\n", encoding="utf-8"))
+            if not args.output or args.json:
+                print(encoded)
+            return int(
+                args.command == "review"
+                and (blocked or (args.fail_on_new and bool(result["architecture"]["new"])))
+            )
         if args.command == "report":
             from .report import render
 
-            render(json.loads(args.input.read_bytes()), args.output, args.format)
+            data = json.loads(args.input.read_bytes())
+            if isinstance(data, dict) and data.get("schema") == "codewizh.review.v2":
+                from .report import write_atomic
+                from .review_output import render_review
+
+                if args.format == "json":
+                    write_atomic(
+                        args.output,
+                        lambda f: f.write_text(
+                            json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+                        ),
+                    )
+                elif args.format == "html":
+                    render_review(data, args.output, "html")
+                else:
+                    raise ValueError("PR review reports support JSON and HTML")
+            else:
+                render(data, args.output, args.format)
             return 0
         if args.command == "doctor":
             import importlib.util
@@ -99,6 +306,12 @@ def main(argv=None):
                 "setup": health(Graph(args.repo, store=args.store, scope=args.scope)),
                 "pdf": bool(importlib.util.find_spec("reportlab")),
             }
+            if args.agents:
+                from .agent_setup import diagnose
+
+                result["agent_diagnostics"] = diagnose(
+                    Graph(args.repo, store=args.store, scope=args.scope)
+                )
         else:
             if args.workspace:
                 from .workspace import Workspace

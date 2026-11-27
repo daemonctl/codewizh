@@ -1,0 +1,146 @@
+name: CodeWizh PR review
+description: Compare two Git commits using an installed CodeWizh CLI and publish the offline evidence.
+inputs:
+  repo:
+    description: Reviewed repository or subdirectory
+    default: '.'
+  base:
+    description: Base commit or merge base available locally
+    required: true
+  head:
+    description: Full SHA of the PR head available locally
+    required: true
+  cli:
+    description: Trusted installed CodeWizh 2 CLI
+    default: codewizh
+  receipt:
+    description: Optional CI-produced codewizh.ci.v1 JSON
+    default: ''
+  coverage:
+    description: Optional commit-bound coverage receipt
+    default: ''
+  checkpoint:
+    description: Optional trusted local directory to persist review progress
+    default: ''
+  budget:
+    description: Optional graph work units per invocation
+    default: ''
+  route:
+    description: Optional exact API to prioritize exclusively this run
+    default: ''
+  flows:
+    description: Optional project-scoped flows JSON
+    default: ''
+  contract:
+    description: Optional OpenAPI JSON path relative to the reviewed source
+    default: ''
+  allow-service-roots:
+    description: Additional trusted service directories, one absolute path per line
+    default: ''
+  services:
+    description: Optional local service manifest with consumer Git revisions
+    default: ''
+  deployments:
+    description: Optional local manifest of installed revisions by environment
+    default: ''
+  inventory-repository:
+    description: Optional customer inventory repository with deployments.toml at its root
+    default: ''
+  inventory-ref:
+    description: Customer inventory branch or immutable SHA
+    default: codewizh-inventory
+  inventory-token:
+    description: Read-only credential for the inventory repository
+    default: ${{ github.token }}
+  require-environment:
+    description: Optional environment whose static check must pass after publishing evidence
+    default: ''
+  producer:
+    description: Name of the provider service in the manifest
+    default: ''
+  fail-on-new:
+    description: Fail the check after publishing evidence for new architecture violations
+    default: 'false'
+  artifact-name:
+    description: Unique report artifact name for this job
+    default: codewizh-review
+runs:
+  using: composite
+  steps:
+    - name: Read customer deployment inventory
+      if: inputs.inventory-repository != ''
+      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+      with:
+        repository: ${{ inputs.inventory-repository }}
+        ref: ${{ inputs.inventory-ref }}
+        token: ${{ inputs.inventory-token }}
+        persist-credentials: false
+        path: .codewizh/inventory-reader
+    - name: Compare pinned revisions
+      id: review
+      shell: bash
+      env:
+        CW_BINARY: ${{ inputs.cli }}
+        CW_REPO: ${{ inputs.repo }}
+        CW_BASE: ${{ inputs.base }}
+        CW_HEAD: ${{ inputs.head }}
+        CW_CI: ${{ inputs.receipt }}
+        CW_COVERAGE: ${{ inputs.coverage }}
+        CW_CHECKPOINT: ${{ inputs.checkpoint }}
+        CW_BUDGET: ${{ inputs.budget }}
+        CW_ROUTE: ${{ inputs.route }}
+        CW_FLOWS: ${{ inputs.flows }}
+        CW_CONTRACT: ${{ inputs.contract }}
+        CW_SERVICE_ROOTS: ${{ inputs.allow-service-roots }}
+        CW_SERVICES: ${{ inputs.services }}
+        CW_DEPLOYMENTS: ${{ inputs.deployments }}
+        CW_INVENTORY_REPO: ${{ inputs.inventory-repository }}
+        CW_REQUIRED_ENV: ${{ inputs.require-environment }}
+        CW_PRODUCER: ${{ inputs.producer }}
+        CW_GATE: ${{ inputs.fail-on-new }}
+      run: |
+        set -euo pipefail
+        out=$(mktemp -d "$RUNNER_TEMP/codewizh-review.XXXXXX")
+        roots=()
+        while IFS= read -r root; do
+          if [[ -n "$root" ]]; then roots+=(--allow-service-root "$root"); fi
+        done <<< "$CW_SERVICE_ROOTS"
+        options=()
+        if [[ -n "$CW_COVERAGE" ]]; then options+=(--coverage "$CW_COVERAGE"); fi
+        if [[ -n "$CW_CHECKPOINT" ]]; then options+=(--checkpoint "$CW_CHECKPOINT"); fi
+        if [[ -n "$CW_BUDGET" ]]; then options+=(--budget "$CW_BUDGET"); fi
+        if [[ -n "$CW_ROUTE" ]]; then options+=(--route "$CW_ROUTE"); fi
+        if [[ -n "$CW_CI" ]]; then options+=(--ci "$CW_CI"); fi
+        if [[ -n "$CW_FLOWS" ]]; then options+=(--flows "$CW_FLOWS"); fi
+        if [[ -n "$CW_CONTRACT" ]]; then options+=(--contract "$CW_CONTRACT"); fi
+        if [[ -n "$CW_SERVICES" ]]; then options+=(--services "$CW_SERVICES"); fi
+        if [[ -n "${CW_INVENTORY_REPO:-}" ]]; then
+          [[ -z "$CW_DEPLOYMENTS" ]] || { echo 'Select one deployment inventory source' >&2; exit 2; }
+          inventory="$GITHUB_WORKSPACE/.codewizh/inventory-reader"
+          options+=(--deployments "$inventory/deployments.toml" --inventory-ref "$(git -C "$inventory" rev-parse HEAD)")
+        elif [[ -n "$CW_DEPLOYMENTS" ]]; then
+          options+=(--deployments "$CW_DEPLOYMENTS")
+        fi
+        if [[ -n "$CW_REQUIRED_ENV" ]]; then options+=(--require-environment "$CW_REQUIRED_ENV"); fi
+        if [[ -n "$CW_PRODUCER" ]]; then options+=(--producer "$CW_PRODUCER"); fi
+        if [[ "$CW_GATE" == true ]]; then options+=(--fail-on-new); fi
+        status=0
+        "$CW_BINARY" --repo "$CW_REPO" "${roots[@]}" review --base "$CW_BASE" --head "$CW_HEAD" \
+          "${options[@]}" --output "$out/review.json" --html "$out/review.html" \
+          --summary "$out/summary.md" || status=$?
+        if [[ "$status" != 0 && "$status" != 1 ]]; then exit "$status"; fi
+        cat "$out/summary.md" >> "$GITHUB_STEP_SUMMARY"
+        echo "directory=$out" >> "$GITHUB_OUTPUT"
+        echo "status=$status" >> "$GITHUB_OUTPUT"
+    - name: Upload frozen report
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: |
+          ${{ steps.review.outputs.directory }}/review.json
+          ${{ steps.review.outputs.directory }}/review.html
+        if-no-files-found: error
+    - name: Apply review policy
+      if: steps.review.outputs.status == '1'
+      shell: bash
+      run: exit 1

@@ -40,16 +40,27 @@ def origin(url):
         return None
 
 
+def service_roots(manifest, extra=()):
+    roots = {Path(manifest).resolve().parent}
+    for root in extra:
+        directory = Path(root).resolve(strict=True)
+        if not directory.is_dir():
+            raise ValueError("An allowed service root must be a directory")
+        roots.add(directory)
+    return tuple(sorted(roots))
+
+
+def service_path(manifest, name, value, allowed):
+    path = (Path(manifest).resolve().parent / value).resolve()
+    if not any(path.is_relative_to(root) for root in allowed):
+        raise ValueError(f"Service {name} is outside allowed workspace roots")
+    return path
+
+
 class Workspace(Graph):
     def __init__(self, manifest, *, store=None, scope="local", allow_roots=()):
         super().__init__(manifest, store=store, scope=scope)
-        roots = {self.source.parent}
-        for root in allow_roots:
-            directory = Path(root).resolve(strict=True)
-            if not directory.is_dir():
-                raise ValueError("An allowed service root must be a directory")
-            roots.add(directory)
-        self.allow_roots = sorted(roots)
+        self.allow_roots = service_roots(self.source, allow_roots)
         identity = fingerprint([str(self.source), scope, [str(p) for p in self.allow_roots]])
         self.db = self.store / (identity + ".workspace.sqlite3")
 
@@ -79,9 +90,9 @@ class Workspace(Graph):
                 or not isinstance(spec.get("path"), str)
             ):
                 raise ValueError("Invalid service name or path")
-            path = (self.source.parent / spec["path"]).resolve(strict=True)
-            if not any(path.is_relative_to(root) for root in self.allow_roots):
-                raise ValueError(f"Service {name} is outside allowed workspace roots")
+            path = service_path(self.source, name, spec["path"], self.allow_roots)
+            if not path.exists():
+                raise ValueError(f"Workspace service does not exist: {name}")
             paths[name] = path
         self.check_store(create=True)
         with closing(sqlite3.connect(self.db, timeout=3, isolation_level=None)) as db:
@@ -292,6 +303,7 @@ class Workspace(Graph):
                 scratch = Path(tmp.name)
             try:
                 with closing(sqlite3.connect(scratch)) as dest:
+                    dest.execute("PRAGMA trusted_schema=OFF")
                     source.backup(dest)
                     dest.execute("PRAGMA journal_mode=DELETE")
                     dest.executemany(

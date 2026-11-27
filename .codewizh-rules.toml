@@ -1,0 +1,4 @@
+[[rule]]
+id = "review-engine-independent-of-cli"
+from = "src/codewizh/review*.py"
+to = "src/codewizh/cli.py"

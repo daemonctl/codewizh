@@ -85,13 +85,16 @@ class Snapshot:
     identity: str
 
 
-def read_work_file(root, name):
+def read_work_file(root, name, *, limit=MAX_FILE):
     """Read an ordinary source file through directory handles rooted in the checkout."""
     if not valid_name(name):
         return None
     parts = name.split("/")
     directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
-    parent = os.open(root, directory_flags)
+    try:
+        parent = os.open(root, directory_flags)
+    except (FileNotFoundError, NotADirectoryError):
+        return None
     try:
         for part in parts[:-1]:
             child = os.open(part, directory_flags, dir_fd=parent)
@@ -102,7 +105,7 @@ def read_work_file(root, name):
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 return None
             with os.fdopen(fd, "rb", closefd=False) as stream:
-                return stream.read(MAX_FILE + 1)
+                return stream.read(limit + 1)
         finally:
             os.close(fd)
     except OSError as exc:

@@ -29,7 +29,7 @@ export function namedExport(assignment) {
     : null;
 }
 
-export function expressRoutes(sources, resolve, sourceFile) {
+export function expressRoutes(sources, resolve, sourceFile, isExpress) {
   const units = new Map(),
     routers = new Map(),
     functions = new Map(),
@@ -77,7 +77,7 @@ export function expressRoutes(sources, resolve, sourceFile) {
       )
         u.declarations.set(statement.name.text, statement);
       if (ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly &&
-          literal(statement.moduleSpecifier) === "express") {
+          isExpress(file, literal(statement.moduleSpecifier))) {
         const clause = statement.importClause;
         if (clause?.name) { u.express.add(clause.name.text); count(clause.name.text); }
         if (clause?.namedBindings && ts.isNamedImports(clause.namedBindings)) {
@@ -93,7 +93,7 @@ export function expressRoutes(sources, resolve, sourceFile) {
         const spec = required(d.initializer);
         if (ts.isIdentifier(d.name)) {
           u.declarations.set(d.name.text, d.initializer);
-          if (spec === "express") u.express.add(d.name.text);
+          if (isExpress(file, spec)) u.express.add(d.name.text);
           else if (spec)
             u.imports.set(d.name.text, {
               file: resolve(file, spec),
@@ -104,7 +104,7 @@ export function expressRoutes(sources, resolve, sourceFile) {
             if (!ts.isIdentifier(e.name) || e.dotDotDotToken || e.initializer)
               continue;
             const member = e.propertyName?.getText(tree) || e.name.text;
-            if (spec === "express" && member === "Router")
+            if (isExpress(file, spec) && member === "Router")
               u.factories.add(e.name.text);
             else
               u.imports.set(e.name.text, { file: resolve(file, spec), member });
@@ -219,7 +219,7 @@ export function expressRoutes(sources, resolve, sourceFile) {
       const property =
         ts.isPropertyAccessExpression(f) &&
         f.name.text === "Router" &&
-        (required(f.expression) === "express" ||
+        (isExpress(file, required(f.expression)) ||
           (ts.isIdentifier(f.expression) &&
             u.express.has(f.expression.text) &&
             u.writes.get(f.expression.text) === 1));

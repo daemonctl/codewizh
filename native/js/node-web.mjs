@@ -17,6 +17,40 @@ const routePath = (...parts) =>
     .flatMap((s) => s.split("/"))
     .filter(Boolean)
     .join("/");
+
+// Only literal paths and complete named segments can prove a Supertest binding.
+// Two possible registrations in the same app are intentionally ambiguous.
+function expressTestRoutes(inputs) {
+  const routes = new Map();
+  const parameter = /^:[A-Za-z_]\w*$/;
+  const metacharacter = /[:*?{}()[\]+\\]/;
+  const matchSegment = (pattern, value) =>
+    pattern === value || (parameter.test(pattern) && Boolean(value));
+  for (const unit of inputs.values()) {
+    for (const route of unit.routes) {
+      const app = route.support?.find(s => s.basis === "http_application");
+      if (!app || !route.rule.startsWith("express_")) continue;
+      const space = route.name.indexOf(" ");
+      const key = JSON.stringify([app.file, app.line, route.name.slice(0, space)]);
+      if (!routes.has(key)) routes.set(key, []);
+      const segments = route.name.slice(space + 1).split("/");
+      const special = segments.findIndex(s => metacharacter.test(s) && !parameter.test(s));
+      routes.get(key).push({name: route.name, segments, special});
+    }
+  }
+  return (app, verb, url) => {
+    const requestPath = url.split(/[?#]/, 1)[0].split("/");
+    const routesForApp = routes.get(JSON.stringify([...app, verb.toUpperCase()])) || [];
+    // Optional groups and wildcards may consume more than one segment. A
+    // competing pattern with this literal prefix prevents a unique attribution.
+    if (routesForApp.some(({special, segments}) => special >= 0 &&
+        segments.slice(0, special).every((s, i) => matchSegment(s, requestPath[i])) &&
+        (requestPath[special] || "").startsWith(segments[special].split(metacharacter, 1)[0]))) return null;
+    const matches = routesForApp.filter(r => r.segments.length === requestPath.length &&
+      r.segments.every((s, i) => matchSegment(s, requestPath[i])));
+    return matches.length === 1 ? matches[0].name : null;
+  };
+}
 export function nodeWeb({
   program,
   checker,
@@ -26,8 +60,17 @@ export function nodeWeb({
   declared,
   reassigned,
   targets,
+  isExpress,
 }) {
   const symbol = (n) => n && checker.getSymbolAtLocation(n);
+  const testCases = new Map();
+  function bddLabel(n, names) {
+    const call = n.parent;
+    if (!call || !ts.isCallExpression(call) || call.arguments.at(-1) !== n ||
+        !ts.isIdentifier(call.expression) || !names.includes(call.expression.text) ||
+        symbol(call.expression)?.declarations?.length) return null;
+    return literal(call.arguments[0]);
+  }
   const sym = (n) => {
     let s = symbol(n);
     return s?.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(s) : s;
@@ -36,17 +79,20 @@ export function nodeWeb({
     const d = symbol(n)?.declarations;
     if (d?.length !== 1 || reassigned.has(symbol(n))) return null;
     const decl = d[0];
+    const matches = spec => pkg === "express"
+      ? isExpress(decl.getSourceFile().fileName.slice(virtual.length), spec)
+      : spec === pkg;
     if (
       ts.isImportSpecifier(decl) &&
       !decl.isTypeOnly &&
       !decl.parent.parent.isTypeOnly &&
-      decl.parent.parent.parent.moduleSpecifier.text === pkg
+      matches(decl.parent.parent.parent.moduleSpecifier.text)
     )
       return (decl.propertyName || decl.name).text;
     if (
       ts.isImportClause(decl) &&
       !decl.isTypeOnly &&
-      decl.parent.moduleSpecifier.text === pkg
+      matches(decl.parent.moduleSpecifier.text)
     )
       return "default";
     const init = ts.isVariableDeclaration(decl) && decl.initializer;
@@ -55,7 +101,7 @@ export function nodeWeb({
       ts.isCallExpression(init) &&
       init.expression.getText() === "require" &&
       !symbol(init.expression)?.declarations?.length &&
-      literal(init.arguments[0]) === pkg
+      init.arguments.length === 1 && matches(literal(init.arguments[0]))
     )
       return "default";
     return null;
@@ -74,8 +120,24 @@ export function nodeWeb({
   }
   for (const file of files) {
     const tree = program.getSourceFile(virtual + file);
+    const testsBySymbol = new Map(inputs.get(file).symbols.filter(s => s.test).map(s => [s.qualified,s]));
     function scan(n, owner = "<module>") {
       owner = declared.get(n)?.[1] || owner;
+      if (declared.has(n) && ts.isFunctionLike(n)) {
+        const title = bddLabel(n, ["it","test","specify"]);
+        if (title) {
+          const facts = testsBySymbol.get(owner);
+          if (facts) {
+            const names = [title];
+            for (let p=n.parent; p; p=p.parent) {
+              const suite = ts.isFunctionLike(p) && bddLabel(p, ["describe","suite","context"]);
+              if (suite) names.unshift(suite);
+            }
+            facts.name = names.join(" ").slice(0, 1024);
+            testCases.set(n, owner);
+          }
+        }
+      }
       if (
         ts.isVariableDeclaration(n) &&
         n.initializer &&
@@ -247,6 +309,7 @@ export function nodeWeb({
       }
     }
   }
+  const expressRoute = expressTestRoutes(inputs);
   for (const { n, obj, method } of calls) {
     if (method === "setGlobalPrefix") {
       const app = bootApps.get(sym(obj)) ?? testApps.get(sym(obj));
@@ -274,14 +337,19 @@ export function nodeWeb({
     const url = literal(n.arguments[0]);
     if (!app || !url?.startsWith("/")) continue;
     const file = n.getSourceFile().fileName.slice(virtual.length);
-    let parent = n;
-    while (parent && !declared.has(parent)) parent = parent.parent;
-    const owner = declared.get(parent)?.[1];
+    let parent = n, nearest;
+    while (parent && !testCases.has(parent)) {
+      nearest ??= declared.get(parent)?.[1];
+      parent = parent.parent;
+    }
+    const owner = testCases.get(parent) ?? nearest;
+    const name = getServer ? method.toUpperCase() + " " + url : expressRoute(app, method, url);
+    if (!name) continue;
     if (inputs.get(file).symbols.some((s) => s.qualified === owner && s.test))
       (inputs.get(file).test_requests ??= []).push({
         owner,
-        name: method.toUpperCase() + " " + url,
-        line: line(n),
+        name,
+        line: line(n.expression.name),
         app,
         rule: "supertest_http_application",
         support: [{ file: app[0], line: app[1], basis: "http_application" }],
