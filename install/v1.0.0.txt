@@ -1,0 +1,5 @@
+# CodeWizh 1.0.0 for Python 3.12+ on macOS Apple Silicon and glibc Linux.
+# Each interpreter selects one official wheel. pip verifies the URL's SHA-256 and platform tag.
+codewizh[pdf] @ https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-py3-none-macosx_13_0_arm64.whl#sha256=c7e9d0fa043c13dfff434a8a8730ace301f3729d97abaa8c8ee5c54fa019731e ; sys_platform != "linux"
+codewizh[pdf] @ https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-py3-none-manylinux_2_28_aarch64.whl#sha256=bb9171d4bb9f820defb0ded5a5fe2908204fcb8469bf26eb20c96dbc3e44b02a ; sys_platform == "linux" and (platform_machine == "aarch64" or platform_machine == "arm64")
+codewizh[pdf] @ https://github.com/daemonctl/codewizh/releases/download/v1.0.0/codewizh-1.0.0-py3-none-manylinux_2_28_x86_64.whl#sha256=1831045e33ffd643fe7f843b6d3a51d26afe539fc3f07d5effb17a3364494de5 ; sys_platform == "linux" and platform_machine != "aarch64" and platform_machine != "arm64"
