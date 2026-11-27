@@ -1,8 +1,8 @@
 #!/bin/sh
-# Install the published CodeWizh 1.0.0 archive into the current user's account.
+# Install the published CodeWizh archive into the current user's account.
 install_codewizh() (
     set -eu
-    version=1.0.0
+    version=1.0.1
     prefix=${XDG_DATA_HOME:-"$HOME/.local/share"}/codewizh
     bin_dir=$HOME/.local/bin
     modify_path=yes
@@ -13,14 +13,14 @@ install_codewizh() (
             --version|--prefix|--bin-dir|--archive-dir)
                 [ "$#" -ge 2 ] && [ -n "$2" ] || fail "Missing value for $1"
                 case "$1" in
-                    --version) [ "${2#v}" = "$version" ] || fail "This installer provides version $version" ;;
+                    --version) version=${2#v} ;;
                     --prefix) prefix=$2 ;;
                     --bin-dir) bin_dir=$2 ;;
                     --archive-dir) archive_dir=$2 ;;
                 esac
                 shift 2 ;;
             --no-modify-path) modify_path=no; shift ;;
-            --help) echo 'Usage: sh install.sh [--version 1.0.0] [--prefix DIR] [--bin-dir DIR] [--archive-dir DIR] [--no-modify-path]'; exit 0 ;;
+            --help) echo 'Usage: sh install.sh [--version VERSION] [--prefix DIR] [--bin-dir DIR] [--archive-dir DIR] [--no-modify-path]'; exit 0 ;;
             *) fail "Unknown option: $1" ;;
         esac
     done
@@ -29,16 +29,24 @@ install_codewizh() (
     case "$(uname -s)/$(uname -m)" in
         Darwin/arm64)
             target=macos-arm64
-            hash=0ed27d4bde4c68d876f7cf019aee6d3f02115d6122c3e288df9e74b7af240a59
             [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 13 ] || fail 'macOS 13 or later is required' ;;
         Linux/x86_64)
-            target=linux-amd64
-            hash=0b202d19da69da5a9df380fc496a127ae285fe5f3be9d22746172d0fe0fc4e7b ;;
+            target=linux-amd64 ;;
         Linux/aarch64|Linux/arm64)
-            target=linux-arm64
-            hash=dfa62c83dd8f07084ab148da407513334236ac05fe8a0be0ae0819091fc33059 ;;
+            target=linux-arm64 ;;
         *) fail 'Supported platforms: macOS Apple Silicon, Linux x86-64 and Linux ARM64' ;;
     esac
+    known=$(awk -v platform="$target" '$2==platform { print $1, $3 }' <<'CHECKSUMS'
+1.0.0 linux-amd64 0b202d19da69da5a9df380fc496a127ae285fe5f3be9d22746172d0fe0fc4e7b
+1.0.0 linux-arm64 dfa62c83dd8f07084ab148da407513334236ac05fe8a0be0ae0819091fc33059
+1.0.0 macos-arm64 0ed27d4bde4c68d876f7cf019aee6d3f02115d6122c3e288df9e74b7af240a59
+1.0.1 linux-amd64 a564c0034104608c98b95d10c87aed7ed9fa287049a3415b9c6f0c8c608caa07
+1.0.1 linux-arm64 8d598291804f3e8e8b9aff55e3d369314057c24c483fd97c2bb5cbdc5423f565
+1.0.1 macos-arm64 50bb55d5d0b3232422834a63376e2cd1cc7a1d74f8ad667bac356619b051099c
+CHECKSUMS
+    )
+    hash=$(printf '%s\n' "$known" | awk -v selected="$version" '$1==selected { print $2 }')
+    [ -n "$hash" ] || fail "No verified $target package for version $version"
     if [ "${target#linux-}" != "$target" ]; then
         libc=$(getconf GNU_LIBC_VERSION 2>/dev/null || true)
         printf '%s\n' "$libc" | awk '$1=="glibc" {split($2,v,"."); ok=(v[1]>2 || (v[1]==2 && v[2]>=28))} END {exit !ok}' || fail 'Linux requires glibc 2.28 or later'
@@ -49,10 +57,10 @@ install_codewizh() (
     trap 'rm -rf "$stage"' EXIT
     trap 'exit 1' HUP INT TERM
     package=codewizh-$version-$target
+    archive=$stage/$package.tar.gz
     if [ -n "$archive_dir" ]; then
-        archive=$archive_dir/$package.tar.gz
+        cp "$archive_dir/$package.tar.gz" "$archive"
     else
-        archive=$stage/$package.tar.gz
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 \
             "https://github.com/daemonctl/codewizh/releases/download/v$version/$package.tar.gz" -o "$archive"
     fi
@@ -63,7 +71,7 @@ install_codewizh() (
     fi
     [ "${actual%% *}" = "$hash" ] || fail 'Archive SHA-256 does not match the published package'
     tar -xzf "$archive" -C "$stage"
-    "$stage/$package/python/bin/python3" -I - "$stage/$package" "$prefix" "$bin_dir" "$hash" "$modify_path" <<'PYTHON'
+    "$stage/$package/python/bin/python3" -I - "$stage/$package" "$prefix" "$bin_dir" "$hash" "$modify_path" "$version" "$target" "$known" <<'PYTHON'
 import fcntl
 import os
 import shlex
@@ -72,20 +80,34 @@ import tempfile
 from pathlib import Path
 
 staged, prefix, bindir = map(Path, sys.argv[1:4])
-digest, modify_path = sys.argv[4:]
+digest, modify_path, version, platform, known = sys.argv[4:]
 release = prefix / "releases" / staged.name
 launcher = bindir / "codewizh"
 bindir.mkdir(parents=True, exist_ok=True)
 with (prefix / "install.lock").open("a") as lock:
     fcntl.flock(lock, fcntl.LOCK_EX)
     target = release / "bin/codewizh"
-    if os.path.lexists(launcher) and not (launcher.is_symlink() and launcher.resolve() == target.resolve()):
-        sys.exit(f"Another installation owns {launcher}. Choose --bin-dir or use its package manager.")
+    if os.path.lexists(launcher):
+        owned = False
+        if launcher.is_symlink():
+            for row in known.splitlines():
+                old_version, expected = row.split()
+                previous = prefix / "releases" / f"codewizh-{old_version}-{platform}"
+                previous_cli = previous / "bin/codewizh"
+                if os.readlink(launcher) != str(previous_cli):
+                    continue
+                marker = previous / ".archive-sha256"
+                owned = (not previous.is_symlink() and previous_cli.is_file()
+                         and not marker.is_symlink() and marker.is_file()
+                         and marker.read_text().strip() == expected)
+                break
+        if not owned:
+            sys.exit(f"Another installation owns {launcher}. Choose --bin-dir or use its package manager.")
     if release.is_symlink():
         sys.exit(f"Unexpected symlink at {release}")
     if release.exists():
         marker = release / ".archive-sha256"
-        if not marker.is_file() or marker.read_text().strip() != digest or not target.is_file():
+        if marker.is_symlink() or not marker.is_file() or marker.read_text().strip() != digest or not target.is_file():
             sys.exit(f"Existing package differs at {release}")
     else:
         (staged / ".archive-sha256").write_text(digest + "\n")
@@ -94,7 +116,7 @@ with (prefix / "install.lock").open("a") as lock:
         link = Path(temp) / "codewizh"
         link.symlink_to(target)
         os.replace(link, launcher)
-    print(f"Installed CodeWizh 1.0.0 at {launcher}")
+    print(f"Installed CodeWizh {version} at {launcher}")
     if str(bindir) not in os.environ.get("PATH", "").split(os.pathsep):
         home = Path.home()
         shell = Path(os.environ.get("SHELL", "")).name

@@ -4,7 +4,7 @@ CodeWizh is a local code intelligence tool for developers and coding agents.
 
 [Explore the CodeWizh website](https://daemonctl.github.io/codewizh/) to follow an interactive code map and try example queries.
 
-## Install CodeWizh 1.0.0
+## Install CodeWizh 1.0.1
 
 Choose one method for macOS 13+ on Apple Silicon or glibc 2.28+ Linux on x86-64 or ARM64.
 
@@ -29,12 +29,14 @@ Homebrew verifies the same standalone archive. Run `codewizh --version` to confi
 Use an active Python 3.12+ virtual environment.
 
 ```sh
-python -m pip install -r https://daemonctl.github.io/codewizh/install/v1.0.0.txt
+python -m pip install -r https://daemonctl.github.io/codewizh/install/v1.0.1.txt
 ```
 
 The versioned requirements file selects a SHA-256-pinned wheel from this GitHub Release. It includes the CodeWizh language workers and installs PDF support and Python dependencies through pip. To create a new environment first, run `python3.12 -m venv .venv` and `. .venv/bin/activate`.
 
 Run `codewizh doctor` to check the installation. In a project, `codewizh setup` registers Claude Code and Codex.
+
+**Upgrading from 1.0.0.** Rerun the shell installer, run `brew update && brew upgrade daemonctl/codewizh/codewizh`, or install the pinned pip file in your existing virtual environment. Run `codewizh index` once per project to rebuild the index in your user state directory. For Claude Code or Codex, also run `codewizh setup`. Services outside a workspace require `--allow-service-root DIR` before the command.
 
 ## Download CodeWizh v1.0.1
 
