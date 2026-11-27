@@ -214,7 +214,7 @@ class Graph:
                 and any(group == "js" for group, *_ in pending)
                 and js_changes
                 and all(
-                    f.endswith((".tsx", ".jsx", ".js", ".cjs", ".mjs")) and f in old_files and f in snapshot.manifest
+                    f.endswith((".tsx", ".jsx")) and f in old_files and f in snapshot.manifest
                     for f in js_changes
                 )
             ):
@@ -416,7 +416,7 @@ class Graph:
             )
             db.executemany(
                 "INSERT INTO declaration_lines VALUES(?,?)",
-                ((n["id"], n.get("span_start", n["name_line"])) for n in nodes if "name_line" in n),
+                ((n["id"], n["name_line"]) for n in nodes if "name_line" in n),
             )
             db.executemany("INSERT INTO edges VALUES(?,?,?,?,?,?,?,?,?)", edges)
             db.executemany("INSERT INTO diagnostics VALUES(:file,:line,:reason)", diagnostics)

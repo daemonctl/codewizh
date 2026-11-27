@@ -1,7 +1,6 @@
 import ts from "typescript";
 import { incrementalPlan, moduleContext } from "./incremental.mjs";
 import {nodeWeb} from "./node-web.mjs";
-import {commonJsPackages} from "./commonjs-packages.mjs";
 import path from "node:path";
 import fs from "node:fs";
 import { expressRoutes } from "./express-routes.mjs";
@@ -14,7 +13,6 @@ if (process.argv[2] === "--response-fields") {
   process.exit(0);
 }
 const sources = request.sources;
-const commonJs = commonJsPackages(sources);
 const virtual = "/codewizh/";
 const allFiles = Object.keys(sources)
   .filter((f) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(f))
@@ -43,13 +41,6 @@ for (const [file, raw] of Object.entries(sources)) {
 const bindings = new Map(allFiles.map((f) => [f, new Set()]));
 function resolve(file, spec) {
   const bases = [];
-  if (/\.(?:c|m)?js$/.test(file) && spec.startsWith(".")) {
-    const target = commonJs.resolveRelative(file, spec);
-    if (sourcePaths.has(target)) {
-      bindings.get(file)?.add(target);
-      return target;
-    }
-  }
   if (spec.startsWith("."))
     bases.push(path.posix.join(path.posix.dirname(file), spec));
   else {
@@ -136,7 +127,7 @@ function sourceFile(name, target = options.target) {
 const descriptions = new Map();
 function describe(file) {
   if (!descriptions.has(file))
-    descriptions.set(file, moduleContext(sourceFile(virtual + file), resolve, file, sourcePaths, commonJs.isExpress));
+    descriptions.set(file, moduleContext(sourceFile(virtual + file), resolve, file, sourcePaths));
   return descriptions.get(file);
 }
 const plan = incrementalPlan(request.previous, request.changed, describe);
@@ -169,7 +160,7 @@ const reassigned = new Set();
 const sharedWrites = new Set();
 const inputs = new Map();
 const jsRoutes = expressRoutes(plan ? Object.fromEntries(files.map((f) => [f, sources[f]])) : sources, resolve, (file) =>
-  program.getSourceFile(virtual + file), commonJs.isExpress,
+  program.getSourceFile(virtual + file),
 );
 const lineOf = (tree, pos) => tree.getLineAndCharacterOfPosition(pos).line + 1;
 function fname(n) {
@@ -440,7 +431,7 @@ for (const file of files) {
     });
   }
 }
-nodeWeb({program, checker, virtual, files, inputs, declared, reassigned, targets, isExpress:commonJs.isExpress});
+nodeWeb({program, checker, virtual, files, inputs, declared, reassigned, targets});
 const output = [...inputs.values()].filter((u) => !plan || plan.affected.has(u.file));
 for (const u of output) {
   const context = describe(u.file);

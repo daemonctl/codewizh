@@ -38,11 +38,9 @@ def commit_available(path, sha):
 def pinned_services(record, catalog, producer):
     commits = record.get("commits", {})
     absent = record.get("absent", [])
-    receipts = record.get("receipts", {})
     urls = record.get("urls", {})
     if (
         not isinstance(commits, dict)
-        or not isinstance(receipts, dict)
         or not isinstance(urls, dict)
         or not isinstance(absent, list)
         or not all(isinstance(s, str) for s in absent)
@@ -53,12 +51,6 @@ def pinned_services(record, catalog, producer):
     for name in sorted((commits.keys() | urls.keys() | set(absent)) - catalog.keys()):
         issues.append({"service": name, "reason": "unknown_service"})
     for name, spec in sorted(catalog.items()):
-        receipt = receipts.get(name)
-        if name in receipts and (
-            not isinstance(receipt, dict) or receipt.get("status") != "success"
-        ):
-            issues.append({"service": name, "reason": "deployment_not_confirmed"})
-            continue
         if name in absent:
             if name == producer or name in commits or name in urls:
                 issues.append({"service": name, "reason": "conflicting_or_absent_deployment"})

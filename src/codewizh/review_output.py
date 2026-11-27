@@ -10,11 +10,6 @@ def summary(data):
     a = data["architecture"]
     return [
         ("Revisions", data["base"] + " → " + data["head"]),
-        *(
-            [("Deployment inventory commit", data["inventory_commit"])]
-            if data.get("inventory_commit")
-            else []
-        ),
         ("Files / symbols", f"{len(data['files'])} / {len(data['changes'])}"),
         ("CI evidence", data["ci"]),
         ("Business criteria evaluated", str(len(data["conditions"]))),
@@ -34,29 +29,6 @@ def summary(data):
 
 
 def sections(data):
-    if plan := data.get("test_plan"):
-        yield (
-            "Test selection",
-            ["Run", "Reasons for full suite", "Head CI"],
-            [[plan["strategy"], ", ".join(plan["fallback_reasons"]) or "—", plan["ci_status"]]],
-        )
-        yield (
-            "Recommended tests",
-            ["Test", "Head declaration", "Why selected", "Observed on head"],
-            [
-                [
-                    f"{t['name']} ({t['id']})"
-                    if t.get("name") and t["name"] not in t["id"] else t["id"],
-                    f"{t['file']}:{t['line']}",
-                    ", ".join(
-                        f"{r['revision']} {r['file']}:{r['line']} ({r['symbol']})"
-                        for r in t["reasons"]
-                    ),
-                    t["execution"],
-                ]
-                for t in plan["tests"]
-            ],
-        )
     if progress := data.get("progress"):
         yield (
             "Impact progress",
@@ -293,8 +265,6 @@ def render_review(data, path, fmt):
         if compact:
             if rows and title in (
                 "Business acceptance",
-                "Test selection",
-                "Recommended tests",
                 "Architecture",
                 "Impact progress",
                 "Changed-line coverage",

@@ -31,9 +31,7 @@ def main(argv=None):
     pub = command("publish")
     for key in ("tenant", "project", "directory"):
         pub.add_argument("--" + key, required=True)
-    command("doctor").add_argument(
-        "--agents", action="store_true", help="probe project MCP and client visibility"
-    )
+    command("doctor")
     setup = command("setup")
     setup.add_argument("--agents", help="comma-separated project clients: claude,codex")
     setup.add_argument("--updates", choices=("session", "background", "manual"))
@@ -75,26 +73,7 @@ def main(argv=None):
         if action not in ("status", "changes"):
             q.add_argument("--line", type=int, help="declaration start line in --file (one-based)")
     command("mcp")
-    deployment = command("deployment").add_subparsers(dest="deployment_op", required=True)
-    record = deployment.add_parser("record")
-    record.add_argument("--inventory", type=Path, required=True)
-    record.add_argument("--environment", required=True)
-    record.add_argument("--service", required=True)
-    record.add_argument("--sequence", required=True, type=int)
-    record.add_argument("--deployment-id", required=True)
-    record.add_argument("--status", choices=("pending", "success", "failed"), required=True)
-    record.add_argument("--commit")
     review = command("review")
-    review.add_argument(
-        "--register",
-        action="store_true",
-        help="make this frozen report available to project agents",
-    )
-    import_report = command("review-import")
-    import_report.add_argument(
-        "report", type=Path, help="frozen JSON report from the trusted CI run"
-    )
-    review.add_argument("--inventory-ref", help="full commit of the customer inventory repository")
     review.add_argument("--base", required=True, help="base Git revision")
     review.add_argument("--head", required=True, help="head Git revision")
     review.add_argument("--rules", type=Path, help="trusted architecture policy TOML")
@@ -162,32 +141,6 @@ def main(argv=None):
     if args.allow_service_root and not (args.workspace or (args.command == "review" and args.services)):
         p.error("--allow-service-root requires --workspace or review --services")
     try:
-        if args.command == "review-import":
-            from .agent_evidence import REPORT_MAX, register
-
-            if args.workspace:
-                raise ValueError("Register the report for its Git --repo")
-            with args.report.open("rb") as stream:
-                receipt = register(
-                    Graph(args.repo, store=args.store, scope=args.scope),
-                    stream.read(REPORT_MAX + 1),
-                )
-            print(json.dumps(receipt))
-            return 0
-        if args.command == "deployment":
-            from .deployment_record import record
-
-            result = record(
-                args.inventory,
-                args.environment,
-                args.service,
-                args.sequence,
-                args.deployment_id,
-                args.status,
-                args.commit,
-            )
-            print(json.dumps(result))
-            return 0
         if args.command in ("ci-receipt", "coverage-receipt", "review"):
             import tempfile
 
@@ -218,7 +171,6 @@ def main(argv=None):
                     allow_roots=args.allow_service_root,
                     producer=args.producer,
                     deployments=args.deployments,
-                    inventory_ref=args.inventory_ref,
                     scope=args.scope,
                     checkpoint=checkpoint,
                     budget=args.budget,
@@ -256,13 +208,6 @@ def main(argv=None):
                         Graph(args.repo, store=temp, scope=args.scope), args.junit, args.commit
                     )
             encoded = json.dumps(result, ensure_ascii=False, indent=2)
-            if args.command == "review" and args.register:
-                from .agent_evidence import register
-
-                registration = register(
-                    Graph(args.repo, store=args.store, scope=args.scope), (encoded + "\n").encode()
-                )
-                print("CodeWizh review ID " + registration["review_id"], file=sys.stderr)
             if args.output:
                 write_atomic(args.output, lambda f: f.write_text(encoded + "\n", encoding="utf-8"))
             if not args.output or args.json:
@@ -306,12 +251,6 @@ def main(argv=None):
                 "setup": health(Graph(args.repo, store=args.store, scope=args.scope)),
                 "pdf": bool(importlib.util.find_spec("reportlab")),
             }
-            if args.agents:
-                from .agent_setup import diagnose
-
-                result["agent_diagnostics"] = diagnose(
-                    Graph(args.repo, store=args.store, scope=args.scope)
-                )
         else:
             if args.workspace:
                 from .workspace import Workspace

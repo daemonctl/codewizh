@@ -10,7 +10,7 @@ from .identity import digest, fingerprint
 from .model import reference, symbol, unit
 from .sources import language
 
-PARSER_VERSION = "2026.11.27.1"
+PARSER_VERSION = "2026.11.26.8"
 
 
 def native_dir():
@@ -89,7 +89,6 @@ def groups(snapshot):
 # Only complete trailing lines of ordinary prose are reusable. Compiler directives,
 # delimiters, comments inside declarations and configuration bytes stay in the key.
 PLAIN_COMMENT = re.compile(rb"//[ \t]+[ A-Za-z0-9_.,-]*")
-JS_PROSE_COMMENT = re.compile(rb"//[ \t]+[ A-Za-z0-9_.,:;!?()'\x22-]*")
 
 
 def cache_key(snapshot, files, family, *, exact=False):
@@ -99,11 +98,10 @@ def cache_key(snapshot, files, family, *, exact=False):
         if not exact and family in ("js", "java", "go") and language(name) == family:
             raw = snapshot.contents[name]
             end = len(raw)
-            comment = JS_PROSE_COMMENT if family == "js" else PLAIN_COMMENT
             while end:
                 start = raw.rfind(b"\n", 0, end) + 1
                 line = raw[start:end].strip(b" \t\r")
-                if line and not comment.fullmatch(line):
+                if line and not PLAIN_COMMENT.fullmatch(line):
                     break
                 end = max(0, start - 1)
             content = digest(raw[:end])
