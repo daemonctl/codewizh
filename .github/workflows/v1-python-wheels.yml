@@ -1,0 +1,48 @@
+name: CodeWizh 1.0.0 Python wheels
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: codewizh-published-v1-wheels
+  cancel-in-progress: false
+jobs:
+  wheels:
+    if: github.repository == 'daemonctl/codewizh' && github.ref == 'refs/heads/main' && github.actor == 'daemonctl' && github.triggering_actor == 'daemonctl'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Reproduce the three qualified wheels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/daemonctl/codewizh/git/ref/tags/v1.0.0 --jq .object.sha)" = d5c23dc2ee56ffccacf930f0f7a8d83d5b2742a0
+          mkdir -p "$RUNNER_TEMP/archives"
+          gh release download v1.0.0 --repo daemonctl/codewizh --pattern '*.tar.gz' --dir "$RUNNER_TEMP/archives"
+          python3 tools/repack_v1_wheels.py "$RUNNER_TEMP/archives" "$RUNNER_TEMP/wheels"
+      - name: Add missing wheels to the existing public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release="$RUNNER_TEMP/release.json"
+          gh api repos/daemonctl/codewizh/releases/tags/v1.0.0 > "$release"
+          jq -e '.tag_name == "v1.0.0" and .draft == false and .prerelease == false' "$release" > /dev/null
+          cd "$RUNNER_TEMP/wheels"
+          for wheel in *.whl; do
+            digest=$(sha256sum "$wheel" | cut -d' ' -f1)
+            existing=$(jq -r --arg name "$wheel" '.assets[] | select(.name == $name) | .digest' "$release")
+            if [ -n "$existing" ]; then
+              test "$existing" = "sha256:$digest"
+            else
+              gh release upload v1.0.0 "$wheel" --repo daemonctl/codewizh
+            fi
+            curl -fsSL --retry 4 --retry-all-errors "https://github.com/daemonctl/codewizh/releases/download/v1.0.0/$wheel" -o "$RUNNER_TEMP/download.whl"
+            echo "$digest  $RUNNER_TEMP/download.whl" | sha256sum -c -
+            echo "- $wheel · SHA-256 $digest" >> "$GITHUB_STEP_SUMMARY"
+          done
