@@ -4,6 +4,38 @@ CodeWizh is a local code intelligence tool for developers and coding agents.
 
 [Explore the CodeWizh website](https://daemonctl.github.io/codewizh/) to follow an interactive code map and try example queries.
 
+## Install CodeWizh 1.0.0
+
+Choose one method for macOS 13+ on Apple Silicon or glibc 2.28+ Linux on x86-64 or ARM64.
+
+### Shell installer
+
+```sh
+curl -fsSL https://daemonctl.github.io/codewizh/install.sh | sh
+```
+
+The installer selects the official archive for your machine, verifies its pinned SHA-256 and installs it for your user. Open a new terminal or run `"$HOME/.local/bin/codewizh" --version` immediately. When needed it adds the user bin directory to your shell profile. To keep your profile as it is, pass `sh -s -- --no-modify-path` after the pipe. To install offline, download the [installer](https://daemonctl.github.io/codewizh/install.sh) and your platform archive, then run `sh install.sh --archive-dir /path/to/downloads`.
+
+### Homebrew
+
+```sh
+brew tap daemonctl/codewizh https://github.com/daemonctl/codewizh.git && brew install daemonctl/codewizh/codewizh
+```
+
+Homebrew downloads and verifies the same standalone archive. Run `brew test daemonctl/codewizh/codewizh` to exercise a real caller query, or `brew uninstall codewizh` to remove the formula.
+
+### pip
+
+Use an active Python 3.12+ virtual environment.
+
+```sh
+python -m pip install -r https://daemonctl.github.io/codewizh/install/v1.0.0.txt
+```
+
+The versioned requirements file selects a SHA-256-pinned wheel from this GitHub Release. It includes the CodeWizh language workers and installs PDF support and Python dependencies through pip. To create a new environment first, run `python3.12 -m venv .venv` and `. .venv/bin/activate`.
+
+Run `codewizh doctor` to check the installation. In a project, `codewizh setup` registers Claude Code and Codex.
+
 ## Download CodeWizh v1.0.0
 
 Download the archive **and** its SHA-256 file from the same row. Each archive includes Python, the language workers, and PDF support. Linux packages require glibc 2.28 or later.
