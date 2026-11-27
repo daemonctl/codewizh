@@ -707,6 +707,8 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="./command-guide.css" />
+    <script defer src="./command-guide.js"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -716,7 +718,7 @@
         CodeWizh
       </a>
       <nav aria-label="Main">
-        <a class="query-nav" href="#query">Try a query</a
+        <a href="#commands">Command guide</a
         ><a href="#install">Install</a
         ><a href="#releases">Releases</a
         ><a class="nav-git" href="https://github.com/daemonctl/codewizh"
@@ -742,7 +744,7 @@
           </p>
           <div class="actions">
             <a class="button" href="#downloads">Download the CLI</a
-            ><a class="text-link" href="#query">Try a query</a>
+            ><a class="text-link" href="#commands">Explore the commands</a>
           </div>
         </div>
         <figure aria-labelledby="map-title">
@@ -1042,6 +1044,30 @@ codewizh --repo "$demo" index &amp;&amp;
           </div>
         </div>
       </section>
+      <section id="commands" class="guide-section" aria-labelledby="guide-title">
+        <div class="wrap section">
+          <div class="guide-heading">
+            <div>
+              <h2 id="guide-title">Command guide.</h2>
+              <p>Choose your release and a task. Each example explains what to run and what to look for.</p>
+            </div>
+            <label class="version-picker guide-version" for="guide-version" hidden>CodeWizh version
+              <select id="guide-version"></select>
+            </label>
+          </div>
+          <div id="guide-changes" hidden></div>
+          <div id="guide-workbench" class="guide-workbench" hidden>
+            <nav class="guide-nav" aria-label="Guide tasks">
+              <h3>Choose a task</h3>
+              <div id="guide-menu"></div>
+              <label class="guide-mobile-picker" for="guide-task">Task<select id="guide-task"></select></label>
+            </nav>
+            <article class="guide-panel" id="guide-panel" aria-labelledby="guide-task-title"></article>
+          </div>
+          <p id="guide-fallback">For examples from the published CLI, visit the <a href="https://github.com/daemonctl/codewizh#common-queries">command reference in the README</a> or run <code>codewizh --help</code>.</p>
+          <p class="sr" id="guide-status" role="status"></p>
+        </div>
+      </section>
       <section id="releases" class="wrap section release-history" aria-labelledby="releases-title">
         <h2 id="releases-title">Release history.</h2>
         <p class="section-copy">Compare the features shipped in each release. Open the package checks to see what ran on each platform and inspect the verification report.</p>
@@ -1093,18 +1119,24 @@ codewizh --repo "$demo" index &amp;&amp;
           >MIT License</a
         >
       </nav>
+      <div class="developer-contact">
+        <span>Developer</span>
+        <strong>Korhan Hergüner</strong>
+        <a href="https://www.linkedin.com/in/korhan-herguner/" aria-label="Contact Korhan Hergüner on LinkedIn">Contact on LinkedIn</a>
+      </div>
     </footer>
     <script>
       "use strict";
       const installVersion = document.getElementById("install-version");
       const downloadVersion = document.getElementById("download-version");
+      const guideVersion = document.getElementById("guide-version");
       const shellCommand = document.getElementById("shell-command");
       const defaultShell = shellCommand.textContent;
       const installBase = "https://daemonctl.github.io/codewizh/";
       const releaseBase = "https://github.com/daemonctl/codewizh/releases/download/";
 
       function selectRelease(value) {
-        installVersion.value = downloadVersion.value = value;
+        installVersion.value = downloadVersion.value = guideVersion.value = value;
         const option = installVersion.selectedOptions[0];
         const latest = value === "latest";
         const tag = latest ? option.dataset.tag : value;
@@ -1122,11 +1154,15 @@ codewizh --repo "$demo" index &amp;&amp;
           row.querySelector(".hash").href = archive + ".sha256";
           document.querySelector('[data-bundle="' + row.dataset.platform + '"]').textContent = bundle;
         }
+        guideVersion.dispatchEvent(new Event("releasechange"));
       }
       if (installVersion.options.length) {
-        for (const option of installVersion.options) downloadVersion.add(option.cloneNode(true));
+        for (const option of installVersion.options) {
+          downloadVersion.add(option.cloneNode(true));
+          guideVersion.add(option.cloneNode(true));
+        }
         selectRelease("latest");
-        for (const picker of [installVersion, downloadVersion]) {
+        for (const picker of [installVersion, downloadVersion, guideVersion]) {
           picker.addEventListener("change", () => selectRelease(picker.value));
           picker.closest("label").hidden = false;
         }
@@ -1227,27 +1263,6 @@ codewizh --repo "$demo" index &amp;&amp;
           examples[button.dataset.key];
         copy.textContent = "Copy";
       });
-      if (navigator.clipboard && window.isSecureContext) {
-        copy.hidden = false;
-        let timer;
-        copy.addEventListener("click", async () => {
-          try {
-            await navigator.clipboard.writeText(command.textContent);
-            copy.textContent = "Copied";
-          } catch {
-            const range = document.createRange();
-            range.selectNodeContents(command);
-            const selection = window.getSelection();
-            selection.removeAllRanges();
-            selection.addRange(range);
-            copy.textContent = "Text selected";
-          }
-          clearTimeout(timer);
-          timer = setTimeout(() => {
-            copy.textContent = "Copy";
-          }, 2200);
-        });
-      }
     </script>
   </body>
 </html>

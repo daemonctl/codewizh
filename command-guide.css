@@ -1,0 +1,156 @@
+/* Task guide and developer contact on the public product page. */
+.guide-section {
+  border-block: 1px solid var(--line);
+  background: #eef3eb;
+}
+.guide-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 2rem;
+  margin-bottom: 2rem;
+}
+.guide-heading p, #guide-fallback {
+  margin-top: .8rem;
+  max-width: 60ch;
+  color: var(--sub);
+}
+.guide-version { flex: none; margin: 0; }
+.guide-version select, .guide-mobile-picker select {
+  min-width: 12rem;
+  appearance: none;
+  padding-right: 2.3rem;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-size: .32rem .32rem;
+  background-position: right 1rem center, right .7rem center;
+  background-repeat: no-repeat;
+}
+.guide-workbench {
+  display: grid;
+  grid-template-columns: minmax(12rem, .72fr) minmax(0, 2.28fr);
+  align-items: start;
+  gap: clamp(1.15rem, 3vw, 2.8rem);
+}
+.guide-nav {
+  position: sticky;
+  top: 1rem;
+  padding: 1rem .65rem .7rem;
+  background: #17372a;
+  color: #f0f6ed;
+  border-radius: 12px;
+}
+.guide-nav h3 {
+  margin: .15rem .65rem .75rem;
+  color: #c6d7c9;
+  font-size: .9rem;
+  font-weight: 550;
+}
+#guide-menu { display: grid; gap: .18rem; }
+#guide-menu button {
+  display: flex;
+  align-items: center;
+  gap: .72rem;
+  width: 100%;
+  padding: .6rem .7rem;
+  min-height: 44px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: .98rem;
+}
+#guide-menu button:hover { background: #284b3c; }
+#guide-menu button[aria-pressed="true"] { background: var(--lime); color: #172e21; font-weight: 650; }
+#guide-menu button:focus-visible { outline-color: #abdaf8; outline-offset: -3px; }
+.guide-icon {
+  width: 1.55rem;
+  flex: none;
+  white-space: nowrap;
+  text-align: center;
+  font: 600 .92rem/1 var(--mono);
+  opacity: .85;
+}
+.guide-mobile-picker { display: none; }
+.guide-panel {
+  min-width: 0;
+  padding: clamp(1.1rem, 2.6vw, 2.3rem);
+  border: 1px solid #c2cebf;
+  border-radius: 12px;
+  background: #fffefb;
+}
+.guide-panel h3 { font-size: clamp(1.55rem, 2.55vw, 2.3rem); letter-spacing: -.047em; line-height: 1.17; }
+.guide-panel > p { margin: .65rem 0 0; color: var(--sub); max-width: 66ch; }
+.guide-panel ol, .guide-reference { padding: 0; margin: 1.5rem 0 0; list-style: none; }
+.guide-step, .guide-ref-row { border-top: 1px solid #d9e0d4; padding: 1.15rem 0; }
+.guide-step:last-child, .guide-ref-row:last-child { padding-bottom: 0; }
+.guide-step h4, .guide-ref-row h4 { margin: 0; font-size: 1.08rem; letter-spacing: -.025em; }
+.guide-step p, .guide-ref-row p { margin: .22rem 0 .7rem; color: var(--sub); line-height: 1.5; }
+.snippet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .4rem;
+  padding: .55rem .55rem .55rem .9rem;
+  border-radius: 7px;
+  background: #172c24;
+  color: #e0f7c6;
+}
+.snippet pre { align-self: center; }
+.snippet code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.snippet.is-prompt { background: #e6efdf; color: #183d2c; border: 1px solid #bfceba; }
+.snippet.is-prompt code { font-family: var(--sans); font-size: 1rem; }
+.copy-action {
+  min-width: 4.6rem;
+  min-height: 36px;
+  border: 1px solid #698878;
+  border-radius: 5px;
+  background: #234332;
+  color: #eff7ea;
+  font: 550 .86rem/1.3 var(--sans);
+}
+.copy-action:hover { background: #355942; }
+.guide-search { display: grid; gap: .3rem; margin: 1.2rem 0 .3rem; font-weight: 600; }
+.guide-search input {
+  font: inherit; width: 100%; padding: .55rem .8rem;
+  color: var(--ink); background: white; border: 1px solid #8d9f91; border-radius: 6px;
+}
+.guide-search input:focus-visible { outline: 3px solid #347ce0; outline-offset: 2px; }
+.guide-reference { margin-top: .8rem; }
+.guide-ref-row .ref-top { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.guide-ref-row .copy-action { flex: none; }
+.guide-ref-row p { margin-bottom: 0; }
+.guide-ref-row h4 code { font-size: .95rem; }
+.guide-delta { padding: .7rem .9rem; margin: 1rem 0; border-left: 3px solid var(--green); background: #eaf3e4; }
+.guide-delta summary { cursor: pointer; font-weight: 600; color: var(--green); }
+.guide-delta ul { margin: .55rem 0 .15rem; padding-left: 1.2rem; }
+.guide-delta li + li { margin-top: .35rem; }
+.install-snippet { position: relative; }
+.install-snippet pre { padding-right: 6.1rem; }
+.install-snippet button { position: absolute; right: .55rem; top: .55rem; }
+.developer-contact {
+  display: grid; padding-left: 1.3rem; border-left: 2px solid #aac89b; line-height: 1.45;
+}
+.developer-contact span { color: var(--sub); font-size: .88rem; }
+.developer-contact a { color: var(--green); text-decoration: underline; }
+@media (max-width: 750px) {
+  .guide-workbench { grid-template-columns: minmax(0,1fr); gap: .7rem; }
+  .guide-nav { position: static; padding: .55rem .8rem; }
+  .guide-nav h3, #guide-menu { display: none; }
+  .guide-mobile-picker { display: flex; align-items: center; justify-content: space-between; gap: .8rem; font-size: .95rem; }
+  .guide-mobile-picker select { min-height: 44px; max-width: 100%; font: inherit; padding: .35rem 2.3rem .35rem .6rem; background-color: #eff8ea; color: #143526; border: 1px solid #aec9af; border-radius: 5px; }
+  .guide-heading { display: grid; gap: 1.1rem; margin-bottom: 1rem; }
+  .guide-panel { padding: 1.1rem; }
+  .copy-action { min-height: 44px; }
+  .footer { justify-content: flex-start; gap: 1rem 1.5rem; }
+  .developer-contact { flex-basis: 100%; margin-top: .3rem; }
+}
+@media (max-width: 520px) {
+  .header { flex-wrap: wrap; padding-block: .7rem; }
+  .header nav { flex: 1 0 100%; justify-content: space-between; margin: 0; }
+  .guide-step .snippet { grid-template-columns: minmax(0,1fr); padding: .7rem; }
+  .guide-step .snippet button { justify-self: end; }
+  .install-snippet pre { padding: .8rem .8rem 3.5rem; }
+  .install-snippet button { top: auto; bottom: .45rem; }
+  .guide-ref-row h4 { overflow-wrap: anywhere; }
+}
