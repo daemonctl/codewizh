@@ -10,13 +10,25 @@ Choose one method for macOS 13+ on Apple Silicon or glibc 2.28+ Linux on x86-64 
 
 ### Shell installer
 
+Install the latest stable release:
+
 ```sh
 curl -fsSL https://daemonctl.github.io/codewizh/install.sh | sh
 ```
 
+To install an exact published version, pass `--version`. For example:
+
+```sh
+curl -fsSL https://daemonctl.github.io/codewizh/install.sh | sh -s -- --version 1.0.1
+```
+
+Choose a release on the [installation page](https://daemonctl.github.io/codewizh/#install) for its shell and pip commands, archives and checksums.
+
 The installer selects the official archive for your machine, verifies its pinned SHA-256 and installs it for your user. Open a new terminal or run `"$HOME/.local/bin/codewizh" --version` immediately. When needed it adds the user bin directory to your shell profile. To keep your profile as it is, pass `sh -s -- --no-modify-path` after the pipe. To install offline, download the [installer](https://daemonctl.github.io/codewizh/install.sh) and your platform archive, then run `sh install.sh --archive-dir /path/to/downloads`.
 
 ### Homebrew
+
+Homebrew tracks the latest stable release. To pin a release for a project or CI, use the shell installer or pip.
 
 ```sh
 brew tap daemonctl/codewizh https://github.com/daemonctl/codewizh.git && brew install daemonctl/codewizh/codewizh

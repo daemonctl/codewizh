@@ -2,7 +2,7 @@
 # Install the published CodeWizh archive into the current user's account.
 install_codewizh() (
     set -eu
-    version=1.0.1
+    selected=1.0.1
     prefix=${XDG_DATA_HOME:-"$HOME/.local/share"}/codewizh
     bin_dir=$HOME/.local/bin
     modify_path=yes
@@ -13,14 +13,17 @@ install_codewizh() (
             --version|--prefix|--bin-dir|--archive-dir)
                 [ "$#" -ge 2 ] && [ -n "$2" ] || fail "Missing value for $1"
                 case "$1" in
-                    --version) version=${2#v} ;;
+                    --version) selected=${2#v} ;;
                     --prefix) prefix=$2 ;;
                     --bin-dir) bin_dir=$2 ;;
                     --archive-dir) archive_dir=$2 ;;
                 esac
                 shift 2 ;;
             --no-modify-path) modify_path=no; shift ;;
-            --help) echo 'Usage: sh install.sh [--version VERSION] [--prefix DIR] [--bin-dir DIR] [--archive-dir DIR] [--no-modify-path]'; exit 0 ;;
+            --help)
+                echo 'Usage: sh install.sh [--version VERSION] [--prefix DIR] [--bin-dir DIR] [--archive-dir DIR] [--no-modify-path]'
+                echo 'Defaults to the latest stable release. Use --version with an exact published tag or version.'
+                exit 0 ;;
             *) fail "Unknown option: $1" ;;
         esac
     done
@@ -45,8 +48,16 @@ install_codewizh() (
 1.0.1 macos-arm64 50bb55d5d0b3232422834a63376e2cd1cc7a1d74f8ad667bac356619b051099c
 CHECKSUMS
     )
-    hash=$(printf '%s\n' "$known" | awk -v selected="$version" '$1==selected { print $2 }')
-    [ -n "$hash" ] || fail "No verified $target package for version $version"
+    case "$selected" in ''|*[!0-9.rc-]*) fail "Invalid release version: $selected" ;; esac
+    # Only use a tag and digest from the verified release list for the download.
+    match=$(printf '%s\n' "$known" | awk -v selected="$selected" '{
+        number=$1; sub(/-rc\./, "rc", number)
+        if (selected==$1 || selected==number) print $1, $2
+    }')
+    [ -n "$match" ] || fail "No verified $target package for version $selected"
+    tag_suffix=${match%% *}
+    hash=${match#* }
+    version=$(printf '%s\n' "$tag_suffix" | sed 's/-rc\./rc/')
     if [ "${target#linux-}" != "$target" ]; then
         libc=$(getconf GNU_LIBC_VERSION 2>/dev/null || true)
         printf '%s\n' "$libc" | awk '$1=="glibc" {split($2,v,"."); ok=(v[1]>2 || (v[1]==2 && v[2]>=28))} END {exit !ok}' || fail 'Linux requires glibc 2.28 or later'
@@ -62,7 +73,7 @@ CHECKSUMS
         cp "$archive_dir/$package.tar.gz" "$archive"
     else
         curl -fsSL --proto '=https' --proto-redir '=https' --retry 2 \
-            "https://github.com/daemonctl/codewizh/releases/download/v$version/$package.tar.gz" -o "$archive"
+            "https://github.com/daemonctl/codewizh/releases/download/v$tag_suffix/$package.tar.gz" -o "$archive"
     fi
     if command -v sha256sum >/dev/null 2>&1; then
         actual=$(sha256sum < "$archive")
@@ -91,7 +102,8 @@ with (prefix / "install.lock").open("a") as lock:
         owned = False
         if launcher.is_symlink():
             for row in known.splitlines():
-                old_version, expected = row.split()
+                old_tag, expected = row.split()
+                old_version = old_tag.replace("-rc.", "rc")
                 previous = prefix / "releases" / f"codewizh-{old_version}-{platform}"
                 previous_cli = previous / "bin/codewizh"
                 if os.readlink(launcher) != str(previous_cli):
