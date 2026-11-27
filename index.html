@@ -943,13 +943,28 @@ store.go:3  Clean
       <section id="install" class="wrap section section-grid" aria-labelledby="install-title">
         <div>
           <h2 id="install-title">Install the CLI.</h2>
-          <p class="section-copy">Download the archive and its matching SHA-256 file for your system. Open a terminal in the folder containing both files and run the commands for your platform.</p>
-          <a class="text-link" href="#downloads">Choose a download</a>
-          <p class="note">The checksum check prints <code>OK</code>. The last command prints the installed version. Keep the extracted folder. To use CodeWizh in future terminals, add its absolute <code>bin</code> path to your shell profile.</p>
+          <p class="section-copy">Choose a method for CodeWizh 1.0.0 on macOS Apple Silicon or Linux x86-64 and ARM64.</p>
+          <a class="text-link" href="#downloads">Download packages manually</a>
+          <p class="note">After installation, run <code>codewizh doctor</code>. Inside a project, <code>codewizh setup</code> connects Claude Code and Codex.</p>
         </div>
         <div>
           <div class="install-options">
-            <details open><summary>macOS · Apple Silicon</summary>
+            <details open><summary>Shell installer</summary>
+              <pre tabindex="0" aria-label="Shell installer command"><code>curl -fsSL https://daemonctl.github.io/codewizh/install.sh | sh</code></pre>
+              <p class="note">The installer checks the archive’s SHA-256 and sets up <code>~/.local/bin/codewizh</code>. Open a new terminal after the first install. <a href="./install.sh">Inspect the installer</a>.</p>
+            </details>
+            <details><summary>Homebrew</summary>
+              <pre tabindex="0" aria-label="Homebrew installation commands"><code>brew tap daemonctl/codewizh https://github.com/daemonctl/codewizh.git &amp;&amp;
+  brew install daemonctl/codewizh/codewizh</code></pre>
+              <p class="note">Homebrew uses the same verified release archive. Run <code>brew test daemonctl/codewizh/codewizh</code> to check the installation.</p>
+            </details>
+            <details><summary>pip · Python 3.12+</summary>
+              <pre tabindex="0" aria-label="pip installation command"><code>python -m pip install -r https://daemonctl.github.io/codewizh/install/v1.0.0.txt</code></pre>
+              <p class="note">Run in a Python virtual environment. pip selects the wheel for your platform, verifies its SHA-256 and installs PDF support. <a href="./install/v1.0.0.txt">View the pinned wheels</a>.</p>
+            </details>
+            <details><summary>Manual archive installation</summary>
+              <p class="note">Download the archive and its matching SHA-256 file. From that folder, run the commands for your system.</p>
+            <details><summary>macOS · Apple Silicon</summary>
               <pre tabindex="0" aria-label="macOS installation commands"><code>bundle=codewizh-1.0.0-macos-arm64
 shasum -a 256 -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
@@ -969,6 +984,7 @@ sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
   export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
   codewizh --version</code></pre>
+            </details>
             </details>
           </div>
           <div class="first-query">
