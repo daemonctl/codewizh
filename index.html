@@ -472,6 +472,62 @@
         font-size: 0.9rem;
         margin: 0.8rem 0 0;
       }
+      .install-options,
+      .history-table {
+        border-top: 2px solid var(--ink);
+      }
+      .install-options details,
+      .history-table th,
+      .history-table td {
+        border-bottom: 1px solid var(--line);
+      }
+      .install-options summary,
+      .history-table summary {
+        cursor: pointer;
+        color: var(--green);
+        font-weight: 650;
+      }
+      .install-options summary { padding: 0.8rem 0; }
+      .install-options pre,
+      .first-query pre {
+        padding: 1rem 1.15rem;
+        margin-bottom: 1rem;
+        border-radius: 6px;
+        background: #19251f;
+        color: #f4f6ed;
+      }
+      .first-query { margin-top: 1.6rem; }
+      .first-query h3 { font-size: 1.25rem; }
+      .first-query p { margin: 0.5rem 0 0.8rem; }
+      .release-history { border-top: 1px solid var(--line); }
+      .release-history .section-copy { max-width: 66ch; }
+      .history-table { width: 100%; border-collapse: collapse; }
+      .history-table th,
+      .history-table td { text-align: left; vertical-align: top; padding: 1.15rem 1.35rem 1.15rem 0; }
+      .history-table thead th { font-weight: 650; color: var(--sub); font-size: 0.95rem; }
+      .history-table tbody th { width: 19%; }
+      .history-table tbody td:nth-child(2) { width: 43%; }
+      .catalog-version { font: 650 1.14rem/1.6 var(--mono); color: var(--green); }
+      .history-table small { display: block; font-size: 0.86rem; font-weight: 400; color: var(--sub); }
+      .history-table ul { padding-left: 1.12rem; margin: 0; }
+      .history-table li + li { margin-top: 0.4rem; }
+      .history-table summary { padding: 0.35rem 0; }
+      .history-table details p { margin: 0.8rem 0 0.35rem; font-weight: 600; }
+      .history-table .platform-results { padding-left: 0; list-style: none; }
+      .platform-results span, .history-table .evidence-links { color: var(--sub); }
+      .test-result { color: var(--green); }
+      @media (max-width: 720px) {
+        .history-table,
+        .history-table tbody,
+        .history-table tbody tr,
+        .history-table tbody td,
+        .history-table tbody th { display: block; width: 100% !important; }
+        .history-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+        .history-table tbody tr { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+        .history-table tbody th,
+        .history-table tbody td { border: 0; padding: 0.5rem 0; }
+        .history-table td::before { display: block; content: attr(data-label); color: var(--sub); margin-bottom: 0.35rem; font-weight: 650; }
+      }
       .footer {
         display: flex;
         align-items: center;
@@ -640,7 +696,8 @@
       </a>
       <nav aria-label="Main">
         <a class="query-nav" href="#query">Try a query</a
-        ><a href="#downloads">Downloads</a
+        ><a href="#install">Install</a
+        ><a href="#releases">Releases</a
         ><a class="nav-git" href="https://github.com/daemonctl/codewizh"
           >GitHub</a
         >
@@ -824,8 +881,8 @@ store.go:3  Clean
             </p>
             <a
               class="text-link"
-              href="https://github.com/daemonctl/codewizh#verify-and-run"
-              >Verify and run the CLI</a
+              href="#install"
+              >Install and verify the CLI</a
             >
           </div>
           <div>
@@ -882,6 +939,78 @@ store.go:3  Clean
             </p>
           </div>
         </div>
+      </section>
+      <section id="install" class="wrap section section-grid" aria-labelledby="install-title">
+        <div>
+          <h2 id="install-title">Install the CLI.</h2>
+          <p class="section-copy">Download the archive and its matching SHA-256 file for your system. Open a terminal in the folder containing both files and run the commands for your platform.</p>
+          <a class="text-link" href="#downloads">Choose a download</a>
+          <p class="note">The checksum check prints <code>OK</code>. The last command prints the installed version. Keep the extracted folder. To use CodeWizh in future terminals, add its absolute <code>bin</code> path to your shell profile.</p>
+        </div>
+        <div>
+          <div class="install-options">
+            <details open><summary>macOS · Apple Silicon</summary>
+              <pre tabindex="0" aria-label="macOS installation commands"><code>bundle=codewizh-1.0.0-macos-arm64
+shasum -a 256 -c "$bundle.tar.gz.sha256" &amp;&amp;
+  tar -xzf "$bundle.tar.gz" &amp;&amp;
+  export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
+  codewizh --version</code></pre>
+            </details>
+            <details><summary>Linux · x86-64</summary>
+              <pre tabindex="0" aria-label="Linux x86-64 installation commands"><code>bundle=codewizh-1.0.0-linux-amd64
+sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
+  tar -xzf "$bundle.tar.gz" &amp;&amp;
+  export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
+  codewizh --version</code></pre>
+            </details>
+            <details><summary>Linux · ARM64</summary>
+              <pre tabindex="0" aria-label="Linux ARM64 installation commands"><code>bundle=codewizh-1.0.0-linux-arm64
+sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
+  tar -xzf "$bundle.tar.gz" &amp;&amp;
+  export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
+  codewizh --version</code></pre>
+            </details>
+          </div>
+          <div class="first-query">
+            <h3>Find your first caller</h3>
+            <p>Run this in the same terminal. It indexes a small example and finds the function calling <code>greet</code>.</p>
+            <pre tabindex="0" aria-label="First query commands"><code>demo=$(mktemp -d)
+cat &gt; "$demo/greeting.py" &lt;&lt;'PYTHON'
+def greet():
+    return "Hello"
+
+def welcome():
+    return greet()
+PYTHON
+codewizh --repo "$demo" index &amp;&amp;
+  codewizh --repo "$demo" callers greet</code></pre>
+            <p class="note">The result includes <code>greeting.py:4&nbsp; welcome</code>.</p>
+          </div>
+        </div>
+      </section>
+      <section id="releases" class="wrap section release-history" aria-labelledby="releases-title">
+        <h2 id="releases-title">Release history.</h2>
+        <p class="section-copy">Compare the features shipped in each release. Open the package checks to see what ran on each platform and inspect the verification report.</p>
+        <table class="history-table" aria-labelledby="releases-title">
+          <thead><tr><th scope="col">Release</th><th scope="col">Included features</th><th scope="col">Package tests</th></tr></thead>
+          <tbody>
+<!-- release-history:start -->
+<!-- release-row v1.0.0 d5c23dc2ee56ffccacf930f0f7a8d83d5b2742a0 -->
+<tr>
+  <th scope="row"><a class="catalog-version" href="https://github.com/daemonctl/codewizh/releases/tag/v1.0.0">v1.0.0</a><small>Stable · 2026-11-26</small></th>
+  <td data-label="Included features"><ul><li>Incremental SQLite indexing with adapters for ten languages</li><li>HTTP routes, call paths, change impact and related tests with source locations</li><li>HTML and PDF reports from a saved query</li><li>Local MCP integration for Claude Code and Codex</li></ul></td>
+  <td data-label="Package tests"><strong class="test-result">3 of 3 platforms passed</strong>
+    <details><summary>Checks and evidence</summary>
+      <ul class="platform-results"><li>macOS Apple Silicon <span>· 9 checks passed</span></li><li>Linux x86-64 <span>· 9 checks passed</span></li><li>Linux ARM64 <span>· 9 checks passed</span></li></ul>
+      <p>Checked on each platform</p><ul><li>Published archive SHA-256</li><li>CLI version 1.0.0</li><li>Language workers and PDF renderer available</li><li>Python caller at greeting.py:4</li><li>JavaScript and Java symbol lookup</li><li>Three-hop Go HTTP route</li><li>Related Go test discovery</li><li>HTML and PDF exports</li><li>Claude Code and Codex MCP configuration files</li></ul>
+      <p class="evidence-links"><a href="./verification-v1.0.0.json">Verification report (JSON)</a> · <a href="https://github.com/daemonctl/codewizh/tree/d5c23dc2ee56ffccacf930f0f7a8d83d5b2742a0">Tested source d5c23dc</a></p>
+    </details>
+  </td>
+</tr>
+<!-- /release-row -->
+<!-- release-history:end -->
+          </tbody>
+        </table>
       </section>
     </main>
     <footer class="wrap footer">
