@@ -94,17 +94,7 @@ def legacy_settings(graph):
         path, expected, _, _ = service(graph, cmd)
         if read(path) == expected:
             mode = "background"
-    from .agent_setup import CLIENT_DIR, SKILLS
-    import hashlib
-
-    skills = {}
-    for agent in owned:
-        for skill in SKILLS:
-            rel = f"{CLIENT_DIR[agent]}/skills/{skill}/SKILL.md"
-            shipped = (Path(__file__).parent / "skills" / skill / "SKILL.md").read_bytes()
-            if read(graph.source / rel) == shipped:
-                skills[rel] = hashlib.sha256(shipped).hexdigest()
-    return {"agents": owned, "updates": mode, "entry": entry, "created": [], "skills": skills}
+    return {"agents": owned, "updates": mode, "entry": entry, "created": []}
 
 
 def config(graph, agent, entry, previous, created):
@@ -216,11 +206,7 @@ def setup(graph, agents=None, updates=None, *, remove=False):
                 graph.source / (".mcp.json" if a == "claude" else ".codex/config.toml")
             ).exists()
         ]
-        from .agent_setup import skill_changes
-
-        skill_edits, owned, conflicts = skill_changes(graph, selected, old.get("skills", {}))
-        changes.extend(skill_edits)
-        new = dict(agents=selected, updates=mode, entry=entry, created=created, skills=owned)
+        new = dict(agents=selected, updates=mode, entry=entry, created=created)
         state = state_file(graph)
         changes.append((state, read(state), None if remove else json.dumps(new).encode()))
         prev_service = old.get("updates") == "background"
@@ -271,12 +257,7 @@ def setup(graph, agents=None, updates=None, *, remove=False):
                 for action in enable:
                     subprocess.run(action, check=False)
             raise
-    return {
-        "agents": selected,
-        "updates": mode,
-        "repository": str(graph.source),
-        "skill_conflicts": conflicts,
-    }
+    return {"agents": selected, "updates": mode, "repository": str(graph.source)}
 
 
 def health(graph):

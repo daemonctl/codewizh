@@ -185,8 +185,6 @@ def compare(
     services=None,
     allow_roots=(),
     producer=None,
-    deployments=None,
-    inventory_ref=None,
     scope="local",
     checkpoint=None,
     budget=review_progress.DEFAULT_BUDGET,
@@ -196,17 +194,9 @@ def compare(
     from .review_contract import compare_contract
 
     repo = Path(repo).resolve()
-    if deployments and not services:
-        raise ValueError("--deployments requires --services, --producer and --contract")
     if bool(services) != bool(producer) or (services and not contract):
         raise ValueError("--services and --producer require each other and --contract")
     with tempfile.TemporaryDirectory(prefix="codewizh-review-") as tmp, ExitStack() as stack:
-        if inventory_ref:
-            from .deployment_record import pinned_inventory
-
-            if not deployments:
-                raise ValueError("--inventory-ref requires --deployments")
-            deployments = pinned_inventory(deployments, inventory_ref, tmp)
         if budget is None:
             budget = review_progress.DEFAULT_BUDGET
         if type(budget) is not int or not 1 <= budget <= 1_000_000:
@@ -239,22 +229,15 @@ def compare(
                 c.update(state="incomplete", reasons=["impact_limit"])
         files = file_changes(repo, shas)
         from .review_coverage import changed_coverage
-        from .review_tests import observed_plan, select_tests
-
-        # Selection depends only on the revision pair. Receipts annotate its results.
-        plan = select_tests(head, changes, files, limited)
-        lines = changed_coverage(repo, shas, files, coverage)
 
         return {
             "schema": "codewizh.review.v2",
             "version": __version__,
             "base": shas[0],
             "head": shas[1],
-            "inventory_commit": inventory_ref,
             "files": files,
             "progress": progress,
-            "line_coverage": lines,
-            "test_plan": observed_plan(plan, receipts, ci_state, lines),
+            "line_coverage": changed_coverage(repo, shas, files, coverage),
             "changes": changes,
             "impact_truncated": limited,
             "limits": {"work_units_per_run": budget, "edges_per_unit": review_progress.PAGE},
@@ -269,8 +252,7 @@ def compare(
             "conditions": conditions,
             "architecture": compare_rules(base, head, policies),
             "contract": compare_contract(
-                repo, shas, contract, services, producer, Path(tmp), deployments=deployments,
-                allow_roots=allow_roots,
+                repo, shas, contract, services, producer, Path(tmp), allow_roots=allow_roots
             )
             if contract
             else None,
