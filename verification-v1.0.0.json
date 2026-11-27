@@ -5,7 +5,28 @@
   "published_on": "2026-11-26",
   "verified_on": "2026-11-27",
   "release": "https://github.com/daemonctl/codewizh/releases/tag/v1.0.0",
-  "scope": "Installation and CLI checks against the three published binary archives.",
+  "scope": "Binary archive verification and end-to-end tests of the three public installation methods.",
+  "install_channels": {
+    "verified_on": "2026-11-27",
+    "distribution_commit": "6d7a90d5a502a99073c3832c80d335dd5aed06ac",
+    "wheel_reproduction_run": "https://github.com/daemonctl/codewizh/actions/runs/45990996515",
+    "results": {
+      "macos-arm64": { "curl": "passed", "homebrew": "passed", "pip": "passed" },
+      "linux-amd64": { "curl": "passed", "homebrew": "passed", "pip": "passed" },
+      "linux-arm64": { "curl": "passed", "homebrew": "passed", "pip": "passed" }
+    },
+    "checks_for_every_install": [
+      "CLI version 1.0.0 and all language workers available",
+      "Indexed greeting.py and resolved welcome as a caller of greet at line 4",
+      "Generated a PDF from the saved caller query",
+      "Created project-local Claude Code and Codex configurations"
+    ],
+    "method_checks": {
+      "curl": "On macOS, an invalid checksum preserved the installed CLI, a second install succeeded, and an existing foreign launcher was preserved.",
+      "homebrew": "Installed from the public GitHub tap and ran the formula test on each platform.",
+      "pip": "Installed from the public requirements URL in a fresh Python 3.12 virtual environment. pip check passed on each platform."
+    }
+  },
   "environments": {
     "macos-arm64": "Apple Silicon Mac",
     "linux-arm64": "Linux ARM64 container on Apple Silicon",
