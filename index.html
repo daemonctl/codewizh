@@ -956,7 +956,7 @@ store.go:3  Clean
             <details><summary>Homebrew</summary>
               <pre tabindex="0" aria-label="Homebrew installation commands"><code>brew tap daemonctl/codewizh https://github.com/daemonctl/codewizh.git &amp;&amp;
   brew install daemonctl/codewizh/codewizh</code></pre>
-              <p class="note">Homebrew uses the same verified release archive. Run <code>brew test daemonctl/codewizh/codewizh</code> to check the installation.</p>
+              <p class="note">Homebrew verifies the release archive. Run <code>codewizh --version</code> to confirm the installed version.</p>
             </details>
             <details><summary>pip · Python 3.12+</summary>
               <pre tabindex="0" aria-label="pip installation command"><code>python -m pip install -r https://daemonctl.github.io/codewizh/install/v1.0.0.txt</code></pre>
@@ -1018,6 +1018,7 @@ codewizh --repo "$demo" index &amp;&amp;
   <td data-label="Package tests"><strong class="test-result">3 of 3 platforms passed</strong>
     <details><summary>Checks and evidence</summary>
       <ul class="platform-results"><li>macOS Apple Silicon <span>· 9 checks passed</span></li><li>Linux x86-64 <span>· 9 checks passed</span></li><li>Linux ARM64 <span>· 9 checks passed</span></li></ul>
+      <p>Shell, Homebrew and pip each passed on all three platforms. Every installation resolved a caller, generated a PDF and configured both agent clients.</p>
       <p>Checked on each platform</p><ul><li>Published archive SHA-256</li><li>CLI version 1.0.0</li><li>Language workers and PDF renderer available</li><li>Python caller at greeting.py:4</li><li>JavaScript and Java symbol lookup</li><li>Three-hop Go HTTP route</li><li>Related Go test discovery</li><li>HTML and PDF exports</li><li>Claude Code and Codex MCP configuration files</li></ul>
       <p class="evidence-links"><a href="./verification-v1.0.0.json">Verification report (JSON)</a> · <a href="https://github.com/daemonctl/codewizh/tree/d5c23dc2ee56ffccacf930f0f7a8d83d5b2742a0">Tested source d5c23dc</a></p>
     </details>
