@@ -1,0 +1,71 @@
+{
+  "schema": "codewizh.package-verification.v1",
+  "version": "1.0.0",
+  "source_commit": "d5c23dc2ee56ffccacf930f0f7a8d83d5b2742a0",
+  "published_on": "2026-11-26",
+  "verified_on": "2026-11-27",
+  "release": "https://github.com/daemonctl/codewizh/releases/tag/v1.0.0",
+  "scope": "Installation and CLI checks against the three published binary archives.",
+  "environments": {
+    "macos-arm64": "Apple Silicon Mac",
+    "linux-arm64": "Linux ARM64 container on Apple Silicon",
+    "linux-amd64": "Linux x86-64 container under emulation on Apple Silicon"
+  },
+  "observations": {
+    "Python callers": "welcome in greeting.py at line 4 calls greet.",
+    "Go route": "GET /records → WriteRecords → ReadStore → Clean in the tagged examples/records repository.",
+    "Related test": "The tests query for store.go returned store_test.go.",
+    "Exports": "The HTML report contained the English document marker and the PDF began with the PDF file signature.",
+    "Agent configuration": "Project-local MCP configuration files were generated for both clients."
+  },
+  "platforms": [
+    {
+      "platform": "macos-arm64",
+      "archive": "codewizh-1.0.0-macos-arm64.tar.gz",
+      "sha256": "0ed27d4bde4c68d876f7cf019aee6d3f02115d6122c3e288df9e74b7af240a59",
+      "checks": [
+        "Published archive SHA-256",
+        "CLI version 1.0.0",
+        "Language workers and PDF renderer available",
+        "Python caller at greeting.py:4",
+        "JavaScript and Java symbol lookup",
+        "Three-hop Go HTTP route",
+        "Related Go test discovery",
+        "HTML and PDF exports",
+        "Claude Code and Codex MCP configuration files"
+      ]
+    },
+    {
+      "platform": "linux-amd64",
+      "archive": "codewizh-1.0.0-linux-amd64.tar.gz",
+      "sha256": "0b202d19da69da5a9df380fc496a127ae285fe5f3be9d22746172d0fe0fc4e7b",
+      "checks": [
+        "Published archive SHA-256",
+        "CLI version 1.0.0",
+        "Language workers and PDF renderer available",
+        "Python caller at greeting.py:4",
+        "JavaScript and Java symbol lookup",
+        "Three-hop Go HTTP route",
+        "Related Go test discovery",
+        "HTML and PDF exports",
+        "Claude Code and Codex MCP configuration files"
+      ]
+    },
+    {
+      "platform": "linux-arm64",
+      "archive": "codewizh-1.0.0-linux-arm64.tar.gz",
+      "sha256": "dfa62c83dd8f07084ab148da407513334236ac05fe8a0be0ae0819091fc33059",
+      "checks": [
+        "Published archive SHA-256",
+        "CLI version 1.0.0",
+        "Language workers and PDF renderer available",
+        "Python caller at greeting.py:4",
+        "JavaScript and Java symbol lookup",
+        "Three-hop Go HTTP route",
+        "Related Go test discovery",
+        "HTML and PDF exports",
+        "Claude Code and Codex MCP configuration files"
+      ]
+    }
+  ]
+}
