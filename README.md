@@ -22,7 +22,7 @@ The installer selects the official archive for your machine, verifies its pinned
 brew tap daemonctl/codewizh https://github.com/daemonctl/codewizh.git && brew install daemonctl/codewizh/codewizh
 ```
 
-Homebrew downloads and verifies the same standalone archive. Run `brew test daemonctl/codewizh/codewizh` to exercise a real caller query, or `brew uninstall codewizh` to remove the formula.
+Homebrew verifies the same standalone archive. Run `codewizh --version` to confirm the installed version or `brew uninstall codewizh` to remove the formula.
 
 ### pip
 
