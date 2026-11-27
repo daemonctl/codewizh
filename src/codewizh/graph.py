@@ -30,26 +30,6 @@ CREATE TABLE IF NOT EXISTS changes(id TEXT,file TEXT,name TEXT,kind TEXT,change 
 """
 
 
-def _isolated_js_update(previous, current, file):
-    """Incoming edges remain valid if every target ID is stable and other units agree."""
-    before = {u["file"]: u for u in previous}
-    for unit in current:
-        old = before[unit["file"]]
-        if unit["file"] != file:
-            if old != unit:
-                return False
-            continue
-        if any(u["routes"] or u.get("test_requests") for u in (old, unit)):
-            return False
-
-        def identities(u):
-            return [(s["qualified"], s["kind"], s["signature"]) for s in u["symbols"]]
-
-        if identities(old) != identities(unit):
-            return False
-    return True
-
-
 def check_state_file(path):
     try:
         info = path.lstat()
@@ -189,11 +169,7 @@ class Graph:
                     pending.append((group, family, files, key))
 
             update_file = None
-            old_files = (
-                dict(db.execute("SELECT path,digest FROM files"))
-                if saved.keys() & {"java", "js"}
-                else {}
-            )
+            old_files = dict(db.execute("SELECT path,digest FROM files")) if "java" in saved else {}
             changed_files = set(old_files) ^ set(snapshot.manifest)
             changed_files.update(
                 f
@@ -201,37 +177,7 @@ class Graph:
                 if old_files[f] != snapshot.manifest[f]
             )
 
-            previous_js = []
-            js_changes = sorted(
-                f
-                for f in changed_files
-                if languages.language(f) == "js"
-                or Path(f).name in ("package.json", "tsconfig.json", "jsconfig.json")
-            )
-            if (
-                "js" in saved
-                and meta.get("parser") == languages.PARSER_VERSION
-                and any(group == "js" for group, *_ in pending)
-                and js_changes
-                and all(
-                    f.endswith((".tsx", ".jsx", ".js", ".cjs", ".mjs")) and f in old_files and f in snapshot.manifest
-                    for f in js_changes
-                )
-            ):
-                cached = json.loads(
-                    db.execute("SELECT facts FROM cache WHERE grp='js'").fetchone()[0]
-                )
-                if all("js_context" in u for u in cached):
-                    previous_js = cached
-
             def run(item):
-                if item[1] == "js":
-                    return languages.parse_group(
-                        "js",
-                        item[2],
-                        snapshot.contents,
-                        js_cache=(previous_js, js_changes),
-                    )
                 if item[1] == "java":
                     return languages.parse_group(
                         "java",
@@ -246,11 +192,7 @@ class Graph:
                             "changed": sorted(changed_files),
                         },
                     )
-                return (
-                    languages.parse_group(item[1], item[2], snapshot.contents),
-                    0,
-                    False,
-                )
+                return languages.parse_group(item[1], item[2], snapshot.contents), 0, False
 
             executor = (
                 ThreadPoolExecutor(max_workers=workers)
@@ -262,13 +204,6 @@ class Graph:
                 for (group, family, files, key), (result, reused_files, partial) in zip(
                     pending, parsed_groups, strict=True
                 ):
-                    if (
-                        family == "js"
-                        and previous_js
-                        and len(changed_files) == 1
-                        and _isolated_js_update(previous_js, result, js_changes[0])
-                    ):
-                        update_file = js_changes[0]
                     if family == "java":
                         db.execute(
                             "CREATE TABLE IF NOT EXISTS java_units(path TEXT PRIMARY KEY, facts TEXT)"
@@ -317,11 +252,7 @@ class Graph:
                     reused += reused_files
                     db.execute(
                         "INSERT OR REPLACE INTO cache VALUES(?,?,?)",
-                        (
-                            group,
-                            key,
-                            "by_file" if family == "java" else json.dumps(result),
-                        ),
+                        (group, key, "by_file" if family == "java" else json.dumps(result)),
                     )
                     units.extend(result)
             for (grp,) in db.execute("SELECT grp FROM cache").fetchall():
@@ -331,9 +262,7 @@ class Graph:
                 if "java" in saved or full:
                     db.execute("DROP TABLE IF EXISTS java_units")
                 self.db.with_suffix(".java-cache").unlink(missing_ok=True)
-            if update_file:
-                units = [u for u in units if u["file"] == update_file]
-            if "kotlin" in active and "java" in active and not update_file:
+            if "kotlin" in active and "java" in active:
                 languages.compiled.link_jvm(units)
             python_lang.expand_routes([u for u in units if u["file"].endswith(".py")])
             external = (
@@ -416,7 +345,7 @@ class Graph:
             )
             db.executemany(
                 "INSERT INTO declaration_lines VALUES(?,?)",
-                ((n["id"], n.get("span_start", n["name_line"])) for n in nodes if "name_line" in n),
+                ((n["id"], n["name_line"]) for n in nodes if "name_line" in n),
             )
             db.executemany("INSERT INTO edges VALUES(?,?,?,?,?,?,?,?,?)", edges)
             db.executemany("INSERT INTO diagnostics VALUES(:file,:line,:reason)", diagnostics)

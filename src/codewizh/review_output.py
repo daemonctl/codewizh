@@ -10,11 +10,6 @@ def summary(data):
     a = data["architecture"]
     return [
         ("Revisions", data["base"] + " → " + data["head"]),
-        *(
-            [("Deployment inventory commit", data["inventory_commit"])]
-            if data.get("inventory_commit")
-            else []
-        ),
         ("Files / symbols", f"{len(data['files'])} / {len(data['changes'])}"),
         ("CI evidence", data["ci"]),
         ("Business criteria evaluated", str(len(data["conditions"]))),
@@ -34,72 +29,6 @@ def summary(data):
 
 
 def sections(data):
-    if plan := data.get("test_plan"):
-        yield (
-            "Test selection",
-            ["Run", "Reasons for full suite", "Head CI"],
-            [[plan["strategy"], ", ".join(plan["fallback_reasons"]) or "—", plan["ci_status"]]],
-        )
-        yield (
-            "Recommended tests",
-            ["Test", "Head declaration", "Why selected", "Observed on head"],
-            [
-                [
-                    f"{t['name']} ({t['id']})"
-                    if t.get("name") and t["name"] not in t["id"] else t["id"],
-                    f"{t['file']}:{t['line']}",
-                    ", ".join(
-                        f"{r['revision']} {r['file']}:{r['line']} ({r['symbol']})"
-                        for r in t["reasons"]
-                    ),
-                    t["execution"],
-                ]
-                for t in plan["tests"]
-            ],
-        )
-    if progress := data.get("progress"):
-        yield (
-            "Impact progress",
-            ["Completed jobs", "All jobs", "Stop reason", "Selected API"],
-            [
-                [
-                    progress["completed"],
-                    progress["total"],
-                    progress["reason"] or "complete",
-                    progress["focus"] or "all",
-                ]
-            ],
-        )
-        yield (
-            "API progress",
-            ["API", "State", "Completed jobs", "All jobs", "Graph pages read"],
-            [
-                [r["route"], r["state"], r["completed"], r["total"], r.get("pages_processed", 0)]
-                for r in progress["routes"]
-            ],
-        )
-    if coverage := data.get("line_coverage"):
-        yield (
-            "Coverage inputs",
-            ["Provider", "Commit", "Status"],
-            [
-                [s.get("provider", "—"), s.get("commit", "—"), s["status"]]
-                for s in coverage["receipts"]
-            ],
-        )
-        yield (
-            "Changed-line coverage",
-            ["Head source", "Execution", "Test body observed", "Branches (covered / missed)"],
-            [
-                [
-                    f"{r['file']}:{r['line']}",
-                    r["state"],
-                    ", ".join(r["tests"]) or "—",
-                    f"{b['covered']} / {b['missed']}" if (b := r.get("branches")) else "—",
-                ]
-                for r in coverage["lines"]
-            ],
-        )
     conditions = []
     for row in data["conditions"]:
         test = row["after"]["test"]["symbol"] or row["before"]["test"]["symbol"]
@@ -189,79 +118,14 @@ def sections(data):
         violations,
     )
     if contract := data["contract"]:
-        if envs := contract.get("environments"):
-            yield (
-                "Deployment environments",
-                [
-                    "Environment",
-                    "Result",
-                    "Deployed producer",
-                    "Candidate",
-                    "Removed-field reads",
-                    "Gaps",
-                ],
-                [
-                    [
-                        e["name"],
-                        e["status"],
-                        e["deployed"].get(e["producer"], "—"),
-                        e["candidate"],
-                        sum(len(r["consumers"]) for r in e["removed_fields"]),
-                        len(e["issues"]),
-                    ]
-                    for e in envs
-                ],
-            )
-            yield (
-                "Installed service revisions",
-                ["Environment", "Service", "Commit"],
-                [
-                    [e["name"], service, sha]
-                    for e in envs
-                    for service, sha in sorted(e["deployed"].items())
-                ],
-            )
-            yield (
-                "Deployed consumer evidence",
-                ["Environment", "Route", "Removed field", "Consumer", "Commit", "Request", "Read"],
-                [
-                    [
-                        e["name"],
-                        r["route"],
-                        ".".join(r["field"]),
-                        v["service"],
-                        v["commit"],
-                        f"{v['file']}:{v['request_line']}",
-                        f"{v['file']}:{v['line']}",
-                    ]
-                    for e in envs
-                    for r in e["removed_fields"]
-                    for v in r["consumers"]
-                ],
-            )
-            yield (
-                "Deployment evidence gaps",
-                ["Environment", "Service", "Reason", "Route or file"],
-                [
-                    [
-                        e["name"],
-                        i.get("service", "—"),
-                        i["reason"],
-                        i.get("route") or i.get("file", "—"),
-                    ]
-                    for e in envs
-                    for i in e["issues"]
-                ],
-            )
         fields = []
-        reader_summary = "see deployed consumer evidence" if envs else "no proven read"
         for c in contract["removed_fields"]:
             for reader in c["consumers"] or [None]:
                 fields.append(
                     [
                         c["route"],
                         ".".join(c["field"]),
-                        reader["service"] if reader else reader_summary,
+                        reader["service"] if reader else "no proven read",
                         f"{reader['file']}:{reader['line']}" if reader else "—",
                         reader["commit"] if reader else "—",
                     ]
@@ -274,7 +138,7 @@ def sections(data):
         yield (
             "Contract coverage limits",
             ["Route", "Reason"],
-            [[r.get("route", "—"), r["reason"]] for r in contract["uncovered"]],
+            [[r["route"], r["reason"]] for r in contract["uncovered"]],
         )
 
 
@@ -285,22 +149,11 @@ def render_review(data, path, fmt):
     lines = ["<h2>CodeWizh · PR review</h2>" if compact else "<h1>CodeWizh · PR review</h1>"]
     for key, value in summary(data):
         lines.append(f"<p><b>{escape(key)}</b> {escape(value)}</p>")
-    if data.get("progress", {}).get("storage") == "local_checkpoint" and data["impact_truncated"]:
-        lines.append(
-            "<p>Progress saved locally. Repeat the review with the same revisions and checkpoint. Use <code>--route</code> with an API from the progress table to finish its analysis first.</p>"
-        )
     for title, headers, rows in sections(data):
         if compact:
             if rows and title in (
                 "Business acceptance",
-                "Test selection",
-                "Recommended tests",
                 "Architecture",
-                "Impact progress",
-                "Changed-line coverage",
-                "Deployment environments",
-                "Deployed consumer evidence",
-                "Deployment evidence gaps",
                 "Removed response fields",
                 "Affected APIs and tests",
             ):

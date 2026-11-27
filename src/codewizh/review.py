@@ -6,13 +6,14 @@ import tempfile
 from contextlib import ExitStack
 from pathlib import Path
 
-from . import __version__, flow_evidence, review_progress
+from . import __version__, flow_evidence
+from .graph import Graph
 from .review_ci import ci_results, read_input, test_id
 from .review_rules import compare_rules, load_rules
 from .sources import MAX_FILE, valid_name
 
 
-def git_file(root, sha, name, *, skip_nonregular=False):
+def git_file(root, sha, name):
     from dulwich.repo import Repo
 
     if not valid_name(name):
@@ -23,8 +24,6 @@ def git_file(root, sha, name, *, skip_nonregular=False):
         try:
             mode, oid = tree.lookup_path(repo.__getitem__, (prefix / name).as_posix().encode())
         except KeyError:
-            return None
-        if skip_nonregular and not stat.S_ISREG(mode):
             return None
         if not stat.S_ISREG(mode) or repo[oid].raw_length() > MAX_FILE:
             raise ValueError("Expected a regular review input of at most 2 MiB")
@@ -100,6 +99,22 @@ def symbol_changes(before, after):
     return sorted(
         changed, key=lambda x: tuple((x["after"] or x["before"])[k] for k in ("file", "line", "id"))
     )
+
+
+def impact(graph, db, node, ci):
+    from .query import query
+
+    result = query(graph, db, "impact", node["id"], depth=12, limit=200)
+    paths = {p["id"]: p["steps"] for p in result["paths"]}
+    affected = []
+    for row in [node, *result["rows"]]:
+        if not (row["kind"] == "api" or row["test"]):
+            continue
+        item = {"symbol": location(row), "path": paths.get(row["id"], [])}
+        if row["test"]:
+            item["execution"] = ci.get(test_id(row), "not_observed")
+        affected.append(item)
+    return affected, result["truncated"]
 
 
 def flow_rows(path, base, head, ci, impacts):
@@ -185,79 +200,68 @@ def compare(
     services=None,
     allow_roots=(),
     producer=None,
-    deployments=None,
-    inventory_ref=None,
     scope="local",
-    checkpoint=None,
-    budget=review_progress.DEFAULT_BUDGET,
-    route=None,
-    coverage=None,
 ):
     from .review_contract import compare_contract
 
     repo = Path(repo).resolve()
-    if deployments and not services:
-        raise ValueError("--deployments requires --services, --producer and --contract")
     if bool(services) != bool(producer) or (services and not contract):
         raise ValueError("--services and --producer require each other and --contract")
     with tempfile.TemporaryDirectory(prefix="codewizh-review-") as tmp, ExitStack() as stack:
-        if inventory_ref:
-            from .deployment_record import pinned_inventory
-
-            if not deployments:
-                raise ValueError("--inventory-ref requires --deployments")
-            deployments = pinned_inventory(deployments, inventory_ref, tmp)
-        if budget is None:
-            budget = review_progress.DEFAULT_BUDGET
-        if type(budget) is not int or not 1 <= budget <= 1_000_000:
-            raise ValueError("Review work budget must be 1–1000000")
-        state, graphs, shas = stack.enter_context(
-            review_progress.session(repo, (base_ref, head_ref), scope, checkpoint or tmp)
-        )
-        dbs = [stack.enter_context(g.reader()) for g in graphs]
+        graphs, dbs, shas = [], [], []
+        for label, ref in (("base", base_ref), ("head", head_ref)):
+            if not ref:
+                raise ValueError("Both Git revisions are required")
+            g = Graph(repo, store=Path(tmp) / label, scope=scope)
+            shas.append(g.index(ref=ref)["revision"])
+            graphs.append(g)
+            dbs.append(stack.enter_context(g.reader()))
         base, head = dbs
         receipts, ci_state = ci_results(ci, shas[1])
         policies = load_rules(
             read_input(rules) if rules else git_file(repo, shas[0], ".codewizh-rules.toml")
         )
-        saved = state.execute("SELECT value FROM metadata WHERE key='changes'").fetchone()
-        if saved:
-            changes = json.loads(saved[0])
-        else:
-            changes = symbol_changes(base, head)
-            review_progress.seed(state, dbs, changes)
-        review_progress.advance(state, dbs, changes, budget, route)
-        affected, progress = review_progress.results(state, dbs, changes, receipts, route)
-        limited = progress["completed"] < progress["total"]
+        changes = symbol_changes(base, head)
+        affected = [set(), set()]
+        limited = len(changes) > 200
+        remaining_witnesses = 2000
+        for change in changes[:200]:
+            if remaining_witnesses == 0:
+                limited = True
+                break
+            for i, side in enumerate(("before", "after")):
+                node = change[side]
+                if node:
+                    items, partial = impact(graphs[i], dbs[i], node, receipts if i else {})
+                    limited |= len(items) > remaining_witnesses
+                    items = items[:remaining_witnesses]
+                    remaining_witnesses -= len(items)
+                    change[side + "_impact"] = items
+                    # Removing a test affects its own criterion, not sibling criteria on its route.
+                    if not node["test"]:
+                        affected[i].update(
+                            x["symbol"]["id"] for x in items if x["symbol"]["kind"] == "api"
+                        )
+                    limited |= partial
         conditions = flow_rows(flows, base, head, receipts, affected)
-        pending = {r["route"] for r in progress["routes"] if r["state"] == "pending"}
-        for c in conditions:
-            if c["state"] == "unchanged" and any(
-                r and r["name"] in pending
-                for r in (c[s]["route"]["symbol"] for s in ("before", "after"))
-            ):
-                c.update(state="incomplete", reasons=["impact_limit"])
-        files = file_changes(repo, shas)
-        from .review_coverage import changed_coverage
-        from .review_tests import observed_plan, select_tests
-
-        # Selection depends only on the revision pair. Receipts annotate its results.
-        plan = select_tests(head, changes, files, limited)
-        lines = changed_coverage(repo, shas, files, coverage)
-
+        if limited:
+            for c in conditions:
+                if c["state"] == "unchanged":
+                    c.update(state="incomplete", reasons=["impact_limit"])
         return {
             "schema": "codewizh.review.v2",
             "version": __version__,
             "base": shas[0],
             "head": shas[1],
-            "inventory_commit": inventory_ref,
-            "files": files,
-            "progress": progress,
-            "line_coverage": lines,
-            "test_plan": observed_plan(plan, receipts, ci_state, lines),
+            "files": file_changes(repo, shas),
             "changes": changes,
             "impact_truncated": limited,
-            "limits": {"work_units_per_run": budget, "edges_per_unit": review_progress.PAGE},
+            "limits": {
+                "impact_symbols": 200,
+                "depth": 12,
+                "results_per_symbol": 200,
+                "witnesses": 2000,
+            },
             "diagnostics": dict(
                 zip(
                     ("base", "head"),
@@ -269,8 +273,7 @@ def compare(
             "conditions": conditions,
             "architecture": compare_rules(base, head, policies),
             "contract": compare_contract(
-                repo, shas, contract, services, producer, Path(tmp), deployments=deployments,
-                allow_roots=allow_roots,
+                repo, shas, contract, services, producer, Path(tmp), allow_roots=allow_roots
             )
             if contract
             else None,

@@ -50,24 +50,24 @@ Run `codewizh doctor` to check the installation. In a project, `codewizh setup` 
 
 **Upgrading from 1.0.0.** Rerun the shell installer, run `brew update && brew upgrade daemonctl/codewizh/codewizh`, or install the pinned pip file in your existing virtual environment. Run `codewizh index` once per project to rebuild the index in your user state directory. For Claude Code or Codex, also run `codewizh setup`. Services outside a workspace require `--allow-service-root DIR` before the command.
 
-## Download CodeWizh v2.3.1
+## Download CodeWizh v2.0.1
 
 Download the archive **and** its SHA-256 file from the same row. Each archive includes Python, the language workers, and PDF support. Linux packages require glibc 2.28 or later.
 
 | Platform | Archive | Checksum |
 | --- | --- | --- |
-| macOS 13+ · Apple Silicon | [codewizh-2.3.1-macos-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-macos-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-macos-arm64.tar.gz.sha256) |
-| Linux · Intel or AMD x86-64 | [codewizh-2.3.1-linux-amd64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-amd64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-amd64.tar.gz.sha256) |
-| Linux · ARM64 | [codewizh-2.3.1-linux-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-arm64.tar.gz.sha256) |
+| macOS 13+ · Apple Silicon | [codewizh-2.0.1-macos-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.0.1/codewizh-2.0.1-macos-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.0.1/codewizh-2.0.1-macos-arm64.tar.gz.sha256) |
+| Linux · Intel or AMD x86-64 | [codewizh-2.0.1-linux-amd64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.0.1/codewizh-2.0.1-linux-amd64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.0.1/codewizh-2.0.1-linux-amd64.tar.gz.sha256) |
+| Linux · ARM64 | [codewizh-2.0.1-linux-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.0.1/codewizh-2.0.1-linux-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.0.1/codewizh-2.0.1-linux-arm64.tar.gz.sha256) |
 
 ### Verify and run
 
-Open a terminal in the folder containing both downloads. Run the block for your system. A successful checksum check prints `OK`, then the archive is extracted and the CLI prints `2.3.1`.
+Open a terminal in the folder containing both downloads. Run the block for your system. A successful checksum check prints `OK`, then the archive is extracted and the CLI prints `2.0.1`.
 
 **macOS (Apple Silicon)**
 
 ```sh
-bundle=codewizh-2.3.1-macos-arm64
+bundle=codewizh-2.0.1-macos-arm64
 shasum -a 256 -c "$bundle.tar.gz.sha256" &&
   tar -xzf "$bundle.tar.gz" &&
   export PATH="$PWD/$bundle/bin:$PATH" &&
@@ -78,8 +78,8 @@ shasum -a 256 -c "$bundle.tar.gz.sha256" &&
 
 ```sh
 case "$(uname -m)" in
-  x86_64)        bundle=codewizh-2.3.1-linux-amd64 ;;
-  aarch64|arm64) bundle=codewizh-2.3.1-linux-arm64 ;;
+  x86_64)        bundle=codewizh-2.0.1-linux-amd64 ;;
+  aarch64|arm64) bundle=codewizh-2.0.1-linux-arm64 ;;
   *) printf 'Unsupported architecture: %s\n' "$(uname -m)" >&2; false ;;
 esac &&
   sha256sum -c "$bundle.tar.gz.sha256" &&
