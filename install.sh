@@ -2,7 +2,7 @@
 # Install the published CodeWizh archive into the current user's account.
 install_codewizh() (
     set -eu
-    selected=1.0.1
+    selected=2.3.1
     prefix=${XDG_DATA_HOME:-"$HOME/.local/share"}/codewizh
     bin_dir=$HOME/.local/bin
     modify_path=yes
@@ -46,6 +46,9 @@ install_codewizh() (
 1.0.1 linux-amd64 a564c0034104608c98b95d10c87aed7ed9fa287049a3415b9c6f0c8c608caa07
 1.0.1 linux-arm64 8d598291804f3e8e8b9aff55e3d369314057c24c483fd97c2bb5cbdc5423f565
 1.0.1 macos-arm64 50bb55d5d0b3232422834a63376e2cd1cc7a1d74f8ad667bac356619b051099c
+2.3.1 linux-amd64 a5f14f911e185f7bab1673c8573495cbe447919e2401da8dbc54b4d3b1f5dd37
+2.3.1 linux-arm64 2c7072cb46ea798bde692e97d07cb634bf9c2305f3ec49a259ea591e722d5725
+2.3.1 macos-arm64 5f0b34d14e4b44271516788a6d3c8d88d9fb93e02b4de3e12f1f79b464c8bd44
 CHECKSUMS
     )
     case "$selected" in ''|*[!0-9.rc-]*) fail "Invalid release version: $selected" ;; esac
