@@ -58,7 +58,7 @@ def command(graph, *, legacy=False):
 
 
 def state_file(graph):
-    return graph.db.with_suffix(".setup.json")
+    return graph.control_db.with_suffix(".setup.json")
 
 
 def settings(graph):
@@ -94,17 +94,7 @@ def legacy_settings(graph):
         path, expected, _, _ = service(graph, cmd)
         if read(path) == expected:
             mode = "background"
-    from .agent_setup import CLIENT_DIR, SKILLS
-    import hashlib
-
-    skills = {}
-    for agent in owned:
-        for skill in SKILLS:
-            rel = f"{CLIENT_DIR[agent]}/skills/{skill}/SKILL.md"
-            shipped = (Path(__file__).parent / "skills" / skill / "SKILL.md").read_bytes()
-            if read(graph.source / rel) == shipped:
-                skills[rel] = hashlib.sha256(shipped).hexdigest()
-    return {"agents": owned, "updates": mode, "entry": entry, "created": [], "skills": skills}
+    return {"agents": owned, "updates": mode, "entry": entry, "created": []}
 
 
 def config(graph, agent, entry, previous, created):
@@ -137,7 +127,7 @@ def config(graph, agent, entry, previous, created):
 
 
 def service(graph, cmd):
-    label = "org.codewizh." + graph.db.stem
+    label = "org.codewizh." + graph.control_db.stem
     args = [*cmd, "watch"]
     if sys.platform == "darwin":
         path = Path.home() / "Library/LaunchAgents" / (label + ".plist")
@@ -183,7 +173,7 @@ def setup(graph, agents=None, updates=None, *, remove=False):
     if not graph.source.is_dir():
         raise ValueError("Agent setup requires a project directory")
     graph.check_store(create=True)
-    with graph.db.with_suffix(".setup.lock").open("a") as lock:
+    with graph.control_db.with_suffix(".setup.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         old = settings(graph) or legacy_settings(graph)
         selected = (
@@ -216,11 +206,7 @@ def setup(graph, agents=None, updates=None, *, remove=False):
                 graph.source / (".mcp.json" if a == "claude" else ".codex/config.toml")
             ).exists()
         ]
-        from .agent_setup import skill_changes
-
-        skill_edits, owned, conflicts = skill_changes(graph, selected, old.get("skills", {}))
-        changes.extend(skill_edits)
-        new = dict(agents=selected, updates=mode, entry=entry, created=created, skills=owned)
+        new = dict(agents=selected, updates=mode, entry=entry, created=created)
         state = state_file(graph)
         changes.append((state, read(state), None if remove else json.dumps(new).encode()))
         prev_service = old.get("updates") == "background"
@@ -271,12 +257,7 @@ def setup(graph, agents=None, updates=None, *, remove=False):
                 for action in enable:
                     subprocess.run(action, check=False)
             raise
-    return {
-        "agents": selected,
-        "updates": mode,
-        "repository": str(graph.source),
-        "skill_conflicts": conflicts,
-    }
+    return {"agents": selected, "updates": mode, "repository": str(graph.source)}
 
 
 def health(graph):
@@ -333,7 +314,7 @@ def stamp(graph):
 def watch(graph, stop, mode, ready=None, interval=2):
     """Elect a session with flock. A surviving session takes over after exit or crash."""
     graph.check_store(create=True)
-    with graph.db.with_suffix(".watch.lock").open("a") as lock:
+    with graph.control_db.with_suffix(".watch.lock").open("a") as lock:
         while not stop.is_set() and settings(graph).get("updates") == mode:
             try:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)

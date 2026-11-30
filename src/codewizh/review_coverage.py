@@ -17,6 +17,7 @@ from dulwich.objectspec import parse_commit
 from dulwich.repo import Repo
 
 from .coverage_json import measured_files
+from .project_root import project_source
 from .review import git_file
 from .review_ci import read_input
 from .sources import MAX_FILE, read_work_file, valid_name
@@ -192,10 +193,10 @@ def java_coverage(raw, paths, source):
     return parsed, unmapped
 
 
-def coverage_receipt(repo, commit, *, python_json=None, jacoco=None, source_root="."):
+def coverage_receipt(repo, commit, *, python_json=None, jacoco=None, source_root=".", scope="local"):
     if bool(python_json) == bool(jacoco):
         raise ValueError("Select one Python JSON or JaCoCo XML report")
-    root = Path(repo).resolve()
+    root = project_source(repo, scope)
     source = PurePosixPath(source_root)
     if source.parts and not valid_name(source.as_posix()):
         raise ValueError("Source root must be repository-relative")
