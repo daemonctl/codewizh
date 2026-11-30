@@ -4,7 +4,7 @@ CodeWizh is a local code intelligence tool for developers and coding agents.
 
 [Explore the CodeWizh website](https://daemonctl.github.io/codewizh/) to follow an interactive code map and try example queries.
 
-## Install CodeWizh 2.1.1
+## Install CodeWizh 2.1.2
 
 Choose one method for macOS 13+ on Apple Silicon or glibc 2.28+ Linux on x86-64 or ARM64.
 
@@ -41,7 +41,7 @@ Homebrew verifies the same standalone archive. Run `codewizh --version` to confi
 Use an active Python 3.12+ virtual environment.
 
 ```sh
-python -m pip install -r https://daemonctl.github.io/codewizh/install/v2.1.1.txt
+python -m pip install -r https://daemonctl.github.io/codewizh/install/v2.1.2.txt
 ```
 
 The versioned requirements file selects a SHA-256-pinned wheel from this GitHub Release. It includes the CodeWizh language workers and installs PDF support and Python dependencies through pip. To create a new environment first, run `python3.12 -m venv .venv` and `. .venv/bin/activate`.
@@ -50,24 +50,24 @@ Run `codewizh doctor` to check the installation. In a project, `codewizh setup` 
 
 **Upgrading from 1.0.0.** Rerun the shell installer, run `brew update && brew upgrade daemonctl/codewizh/codewizh`, or install the pinned pip file in your existing virtual environment. Run `codewizh index` once per project to rebuild the index in your user state directory. For Claude Code or Codex, also run `codewizh setup`. Services outside a workspace require `--allow-service-root DIR` before the command.
 
-## Download CodeWizh v2.1.1
+## Download CodeWizh v2.1.2
 
 Download the archive **and** its SHA-256 file from the same row. Each archive includes Python, the language workers, and PDF support. Linux packages require glibc 2.28 or later.
 
 | Platform | Archive | Checksum |
 | --- | --- | --- |
-| macOS 13+ · Apple Silicon | [codewizh-2.1.1-macos-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-macos-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-macos-arm64.tar.gz.sha256) |
-| Linux · Intel or AMD x86-64 | [codewizh-2.1.1-linux-amd64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-amd64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-amd64.tar.gz.sha256) |
-| Linux · ARM64 | [codewizh-2.1.1-linux-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-arm64.tar.gz.sha256) |
+| macOS 13+ · Apple Silicon | [codewizh-2.1.2-macos-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-macos-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-macos-arm64.tar.gz.sha256) |
+| Linux · Intel or AMD x86-64 | [codewizh-2.1.2-linux-amd64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-linux-amd64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-linux-amd64.tar.gz.sha256) |
+| Linux · ARM64 | [codewizh-2.1.2-linux-arm64.tar.gz](https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-linux-arm64.tar.gz) | [SHA-256](https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-linux-arm64.tar.gz.sha256) |
 
 ### Verify and run
 
-Open a terminal in the folder containing both downloads. Run the block for your system. A successful checksum check prints `OK`, then the archive is extracted and the CLI prints `2.1.1`.
+Open a terminal in the folder containing both downloads. Run the block for your system. A successful checksum check prints `OK`, then the archive is extracted and the CLI prints `2.1.2`.
 
 **macOS (Apple Silicon)**
 
 ```sh
-bundle=codewizh-2.1.1-macos-arm64
+bundle=codewizh-2.1.2-macos-arm64
 shasum -a 256 -c "$bundle.tar.gz.sha256" &&
   tar -xzf "$bundle.tar.gz" &&
   export PATH="$PWD/$bundle/bin:$PATH" &&
@@ -78,8 +78,8 @@ shasum -a 256 -c "$bundle.tar.gz.sha256" &&
 
 ```sh
 case "$(uname -m)" in
-  x86_64)        bundle=codewizh-2.1.1-linux-amd64 ;;
-  aarch64|arm64) bundle=codewizh-2.1.1-linux-arm64 ;;
+  x86_64)        bundle=codewizh-2.1.2-linux-amd64 ;;
+  aarch64|arm64) bundle=codewizh-2.1.2-linux-arm64 ;;
   *) printf 'Unsupported architecture: %s\n' "$(uname -m)" >&2; false ;;
 esac &&
   sha256sum -c "$bundle.tar.gz.sha256" &&
@@ -161,7 +161,7 @@ Setup writes the project's `.mcp.json` for Claude Code and `.codex/config.toml` 
 Use Python 3.12, Node.js 24 with npm, and Go 1.22 or later to build the package. Supported platforms are macOS 13 or later on Apple Silicon and Linux with glibc 2.28 or later on x86-64 or ARM64. Building downloads dependencies. The installed CLI can index and query code offline.
 
 ```sh
-git clone --branch v2.1.1 https://github.com/daemonctl/codewizh.git
+git clone --branch v2.1.2 https://github.com/daemonctl/codewizh.git
 cd codewizh
 python3.12 -m venv .venv
 . .venv/bin/activate

@@ -2,7 +2,7 @@
 # Install the published CodeWizh archive into the current user's account.
 install_codewizh() (
     set -eu
-    selected=2.1.1
+    selected=2.1.2
     prefix=${XDG_DATA_HOME:-"$HOME/.local/share"}/codewizh
     bin_dir=$HOME/.local/bin
     modify_path=yes
@@ -52,6 +52,9 @@ install_codewizh() (
 2.1.1 linux-amd64 46e37e1dc04bb33cc2de93c885d93bab7fc4403fab7b4d02ac8dbe7d859b0a91
 2.1.1 linux-arm64 9c2fadb515902d0b4dcf41b883a58ee0fe22a1626ab04814c9f5d8928914e049
 2.1.1 macos-arm64 ba754a991bc64262934c8961164c207a03453bcc1188ab59e471fb9e69e93c1f
+2.1.2 linux-amd64 cabedda818571fe58146381f3a5abfbce7eb96ce70e49b50d8e67dec4813f844
+2.1.2 linux-arm64 e03a788c01d954f355546f8322d7d8d665cbee2b79e46edf5b61e981e3847ad9
+2.1.2 macos-arm64 78ff133c10db0a2671392df7f9c41ff3bc87bcd679364f71eae41c06708d292f
 2.2.2 linux-amd64 c15c700f403e2fedef5764e335d977cd1689c61b4de57ce906199ea1e82e4b24
 2.2.2 linux-arm64 3f91e5c3b0b02d043693cc66aa0614a61d7ec64bd80167c0fe072abd96f57efb
 2.2.2 macos-arm64 3647172d16174ef81e547d0a388c4cbb9cc4ecb7670c7e2809be82567e342ef8
