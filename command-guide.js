@@ -8,6 +8,7 @@
   const release = byId("guide-version");
   const workbench = byId("guide-workbench");
   const fallback = byId("guide-fallback");
+  const indexStorage = byId("index-storage");
   const changes = byId("guide-changes");
   const menu = byId("guide-menu");
   const taskSelect = byId("guide-task");
@@ -210,6 +211,18 @@
     return cache.get(tag);
   }
 
+  function indexLocation(guide) {
+    const start = guide.tasks.find(task => task.id === "start");
+    const location = start?.steps.find(step => step.title === "Locate the index");
+    if (location) return location.text;
+    // These published guides predate the location step.
+    if (guide.tag === "v1.0.0") return "With the default settings, this release stores its SQLite file inside the project’s .codewizh/ directory.";
+    if (["v1.0.1", "v2.0.1", "v2.1.1"].includes(guide.tag)) {
+      return "This release uses ~/.local/state/codewizh/ by default. An absolute XDG_STATE_HOME changes the location to $XDG_STATE_HOME/codewizh/.";
+    }
+    return "";
+  }
+
   async function selectVersion() {
     const ticket = ++revision;
     const selected = release.selectedOptions[0];
@@ -219,6 +232,7 @@
     const older = tags.slice(tags.indexOf(tag) + 1).find((value) => tag.includes("rc") || !value.includes("rc"));
     const link = fallback.querySelector("a");
     link.href = "https://github.com/daemonctl/codewizh/blob/" + encodeURIComponent(tag) + "/README.md";
+    indexStorage.hidden = true;
     workbench.hidden = true;
     changes.hidden = true;
     fallback.hidden = false;
@@ -226,6 +240,9 @@
       const guide = await getGuide(tag);
       if (ticket !== revision) return;
       current = guide;
+      const storage = indexLocation(guide);
+      indexStorage.textContent = t(storage);
+      indexStorage.hidden = !storage;
       drawMenu();
       showTask(activeTask === "reference" || guide.tasks.some((task) => task.id === activeTask)
         ? activeTask : guide.tasks[0].id);

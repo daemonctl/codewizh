@@ -131,23 +131,23 @@
         gap: clamp(2rem, 5.4vw, 5.3rem);
         padding: clamp(3.2rem, 6.2vw, 6.2rem) 0 clamp(3rem, 5.6vw, 5.2rem);
       }
-      .version {
+      .release-kicker {
         display: inline-flex;
         align-items: center;
-        gap: 0.65rem;
-        font: 600 0.82rem/1.5 var(--mono);
+        flex-wrap: wrap;
+        gap: .45rem .7rem;
         color: var(--green);
-        text-decoration: none;
       }
-      .version:hover {
-        text-decoration: underline;
+      .release-label {
+        display: inline-block;
+        padding: .15rem .55rem;
+        border: 1px solid #b4c8b6;
+        border-radius: .3rem;
+        background: #e8f1e3;
+        color: var(--green);
+        font: 650 .875rem/1.5 var(--sans);
       }
-      .version:before {
-        content: "";
-        width: 1.8rem;
-        height: 2px;
-        background: currentColor;
-      }
+      .version { font: 600 .875rem/1.5 var(--mono); }
       h1,
       h2,
       h3,
@@ -535,7 +535,8 @@
       .release-history { border-top: 1px solid var(--line); }
       .release-history .section-copy { max-width: 66ch; }
       .version-lineage { margin: 2rem 0 3rem; padding: clamp(1rem, 3vw, 2rem); border: 1px solid var(--line); border-radius: 12px; background: #f2f6ef; }
-      .version-lineage h3 { margin: 0 0 .55rem; font-size: 1.4rem; }
+      .version-lineage > summary { cursor: pointer; font-weight: 650; font-size: 1.15rem; }
+      .version-lineage[open] > summary { margin-bottom: .55rem; }
       .version-lineage > p { max-width: 74ch; color: var(--sub); }
       .version-lineage table { margin-top: 1rem; }
       .version-lineage a { color: var(--green); text-underline-offset: .15em; }
@@ -550,6 +551,8 @@
       .history-table tbody th { width: 19%; }
       .history-table tbody td:nth-child(2) { width: 43%; }
       .catalog-version { font: 650 1.14rem/1.6 var(--mono); color: var(--green); }
+      .history-table .release-label { display: table; margin: .25rem 0; }
+      .history-table .first-release { background: transparent; color: var(--sub); border-color: var(--line); }
       .history-table small { display: block; font-size: 0.86rem; font-weight: 400; color: var(--sub); }
       .history-table ul { padding-left: 1.12rem; margin: 0; }
       .history-table li + li { margin-top: 0.4rem; }
@@ -729,8 +732,8 @@
       }
     </style>
     <link rel="stylesheet" href="./command-guide.css" />
-    <script defer src="./site-language.js?v=5d79b541"></script>
-    <script defer src="./command-guide.js?v=ad127589"></script>
+    <script defer src="./site-language.js?v=cc381f13"></script>
+    <script defer src="./command-guide.js?v=04ba72d2"></script>
   </head>
   <body>
     <a class="skip" href="#main">Skip to content</a>
@@ -755,11 +758,11 @@
     <main id="main">
       <section class="wrap hero" aria-labelledby="title">
         <div>
-          <a
-            class="version"
-            href="https://github.com/daemonctl/codewizh/releases/tag/v2.1.4"
-            >CodeWizh v2.1.4</a
-          >
+          <div class="release-kicker">
+            <span class="release-label">Recommended release</span>
+            <a class="version" href="https://github.com/daemonctl/codewizh/releases/tag/v2.1.4"
+              >CodeWizh v2.1.4</a>
+          </div>
           <h1 id="title">
             <span>See where</span><span>your code <em>leads.</em></span>
           </h1>
@@ -769,7 +772,7 @@
             machine, with a source line behind each connection.
           </p>
           <div class="actions">
-            <a class="button" href="#downloads">Download the CLI</a
+            <a class="button" href="#install">Install CodeWizh</a
             ><a class="text-link" href="#commands">Explore the commands</a>
           </div>
         </div>
@@ -996,7 +999,7 @@ store.go:3  Clean
       <section id="install" class="wrap section section-grid" aria-labelledby="install-title">
         <div>
           <h2 id="install-title">Install the CLI.</h2>
-          <p class="section-copy">Install on macOS Apple Silicon or Linux x86-64 and ARM64. Select an exact version for reproducible installs.</p>
+          <p class="section-copy">For a new installation, use the recommended release. To pin the shell or pip installation to a specific version, select its number below.</p>
           <label class="version-picker" hidden for="install-version">Install version
             <select id="install-version">
 <!-- install-versions:start -->
@@ -1066,10 +1069,10 @@ sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
               <p class="note">After upgrading, run <code>codewizh index</code> in your project. Run <code>codewizh setup</code> if you use Claude Code or Codex. In these releases, <code>codewizh uninstall</code> removes the current project’s agent registrations.</p>
             </details>
             <details id="index-location"><summary>Find your local index</summary>
-              <p class="note">The v2 maintenance packages listed below store SQLite indexes in <code>~/.local/state/codewizh/</code> by default. If <code>XDG_STATE_HOME</code> is an absolute path, look under <code>$XDG_STATE_HOME/codewizh/</code>. From your project directory, build the index and check it against the current files.</p>
+              <p class="note">Run these commands from your project root. If the output includes <code>index_path</code>, it gives the full path to the active SQLite file.</p>
+              <p class="note" id="index-storage" hidden></p>
               <pre tabindex="0" aria-label="Build and check the project index"><code>codewizh index
 codewizh status --check</code></pre>
-              <p class="note">The original v2 engines used <code>.codewizh/</code> inside the checkout. <a href="#version-history">Compare the four release lines</a>.</p>
             </details>
           </div>
           <div class="first-query">
@@ -1116,47 +1119,6 @@ codewizh --repo "$demo" index &amp;&amp;
       <section id="releases" class="wrap section release-history" aria-labelledby="releases-title">
         <h2 id="releases-title">Release history.</h2>
         <p class="section-copy">Compare the features shipped in each release. Open the package checks to see what ran on each platform and inspect the verification report.</p>
-        <div id="version-history" class="version-lineage" aria-labelledby="lineage-title">
-          <h3 id="lineage-title">From the original v2 engines to their maintenance releases</h3>
-          <p>See what each v2 release line introduced. The links open the command guides for the versions offered on this page.</p>
-          <table class="history-table" aria-labelledby="lineage-title">
-            <thead><tr><th scope="col">Earlier engine</th><th scope="col">What arrived in this line</th><th scope="col">Maintenance guide</th></tr></thead>
-            <tbody>
-              <tr>
-                <th scope="row">v2.0.0</th>
-                <td data-label="What arrived">Compare two Git revisions and trace a change to affected APIs and tests.
-                  <details><summary>Review the last commit</summary><p>Run in a checkout with at least two commits. Open the resulting HTML file in your browser.</p>
-                    <pre tabindex="0" aria-label="Review the last commit"><code>codewizh review --base "$(git rev-parse HEAD~1)" --head HEAD --html review.html</code></pre>
-                  </details>
-                </td>
-                <td data-label="Maintenance guide"><a href="?version=v2.0.1#commands">v2.0.1 commands</a></td>
-              </tr>
-              <tr>
-                <th scope="row">v2.1.0</th>
-                <td data-label="What arrived">Resume a review, focus on one HTTP route and see which changed lines ran in CI.
-                  <details><summary>Focus on one route</summary><p>Replace the example route with a route in your checkout. Rerun the review to continue its saved progress.</p>
-                    <pre tabindex="0" aria-label="Review one route"><code>codewizh review --base "$(git rev-parse HEAD~1)" --head HEAD \
-  --route 'GET /records' --budget 64 --html route.html</code></pre>
-                  </details>
-                </td>
-                <td data-label="Maintenance guide"><a href="?version=v2.1.1#commands">v2.1.1 commands</a></td>
-              </tr>
-              <tr>
-                <th scope="row">v2.2.0</th>
-                <td data-label="What arrived">Check an API change against the consumer revision deployed in each environment.
-                </td>
-                <td data-label="Maintenance guide">Historical milestone</td>
-              </tr>
-              <tr>
-                <th scope="row">v2.3.0</th>
-                <td data-label="What arrived">Pin an engine per project, record deployments and compare recommended tests with observed results.
-                </td>
-                <td data-label="Maintenance guide">Historical milestone</td>
-              </tr>
-            </tbody>
-          </table>
-          <p><a href="#index-location">Where each version stores its index</a></p>
-        </div>
         <table class="history-table" aria-labelledby="releases-title">
           <thead><tr><th scope="col">Release</th><th scope="col">Included features</th><th scope="col">Package tests</th></tr></thead>
           <tbody>
@@ -1256,6 +1218,47 @@ codewizh --repo "$demo" index &amp;&amp;
 <!-- release-history:end -->
           </tbody>
         </table>
+        <details id="version-history" class="version-lineage">
+          <summary id="lineage-title">Earlier v2 milestones</summary>
+          <p>These milestones show when features first appeared. Where a maintenance package is available, its link opens the matching command guide.</p>
+          <table class="history-table" aria-labelledby="lineage-title">
+            <thead><tr><th scope="col">Earlier engine</th><th scope="col">What arrived in this line</th><th scope="col">Maintenance guide</th></tr></thead>
+            <tbody>
+              <tr>
+                <th scope="row">v2.0.0</th>
+                <td data-label="What arrived">Compare two Git revisions and trace a change to affected APIs and tests.
+                  <details><summary>Review the last commit</summary><p>Run in a checkout with at least two commits. Open the resulting HTML file in your browser.</p>
+                    <pre tabindex="0" aria-label="Review the last commit"><code>codewizh review --base "$(git rev-parse HEAD~1)" --head HEAD --html review.html</code></pre>
+                  </details>
+                </td>
+                <td data-label="Maintenance guide"><a data-release-line="v2.0" href="?version=v2.0.1#commands">v2.0.1 commands</a></td>
+              </tr>
+              <tr>
+                <th scope="row">v2.1.0</th>
+                <td data-label="What arrived">Resume a review, focus on one HTTP route and see which changed lines ran in CI.
+                  <details><summary>Focus on one route</summary><p>Replace the example route with a route in your checkout. Rerun the review to continue its saved progress.</p>
+                    <pre tabindex="0" aria-label="Review one route"><code>codewizh review --base "$(git rev-parse HEAD~1)" --head HEAD \
+  --route 'GET /records' --budget 64 --html route.html</code></pre>
+                  </details>
+                </td>
+                <td data-label="Maintenance guide"><a data-release-line="v2.1" href="?version=v2.1.4#commands">v2.1.4 commands</a></td>
+              </tr>
+              <tr>
+                <th scope="row">v2.2.0</th>
+                <td data-label="What arrived">Check an API change against the consumer revision deployed in each environment.
+                </td>
+                <td data-label="Maintenance guide">Historical milestone</td>
+              </tr>
+              <tr>
+                <th scope="row">v2.3.0</th>
+                <td data-label="What arrived">Pin an engine per project, record deployments and compare recommended tests with observed results.
+                </td>
+                <td data-label="Maintenance guide">Historical milestone</td>
+              </tr>
+            </tbody>
+          </table>
+          <p><a href="#index-location">Find your local index</a></p>
+        </details>
       </section>
     </main>
     <footer class="wrap footer">
@@ -1313,6 +1316,27 @@ codewizh --repo "$demo" index &amp;&amp;
           downloadVersion.add(option.cloneNode(true));
           guideVersion.add(option.cloneNode(true));
         }
+        const approvedTags = Array.from(installVersion.options, option => option.value)
+          .filter(tag => /^v\d+\.\d+\.\d+$/.test(tag));
+        // The installer lists visible releases in descending version order.
+        for (const link of document.querySelectorAll("#version-history [data-release-line]")) {
+          const tag = approvedTags.find(value => value.startsWith(link.dataset.releaseLine + "."));
+          if (tag) {
+            link.href = "?version=" + tag + "#commands";
+            link.textContent = tag + " commands";
+          } else {
+            link.replaceWith("Historical milestone");
+          }
+        }
+        const recommended = installVersion.querySelector('option[value="latest"]').dataset.tag;
+        for (const link of document.querySelectorAll("#releases .catalog-version")) {
+          const tag = link.textContent.trim();
+          if (tag !== recommended && tag !== "v1.0.0") continue;
+          const label = document.createElement("span");
+          label.className = tag === recommended ? "release-label" : "release-label first-release";
+          label.textContent = tag === recommended ? "Recommended release" : "First public release";
+          link.after(label);
+        }
         const requested = new URLSearchParams(window.location.search).get("version");
         const published = Array.from(installVersion.options, option => option.value);
         if (requested && !published.includes(requested)) {
@@ -1333,6 +1357,14 @@ codewizh --repo "$demo" index &amp;&amp;
           picker.closest("label").hidden = false;
         }
       }
+
+      function openLinkedDetails() {
+        if (location.hash === "#version-history" || location.hash === "#index-location") {
+          document.getElementById(location.hash.slice(1)).open = true;
+        }
+      }
+      window.addEventListener("hashchange", openLinkedDetails);
+      openLinkedDetails();
 
       const graph = document.getElementById("graph");
       const canvas = graph.querySelector("canvas");
