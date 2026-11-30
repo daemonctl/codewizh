@@ -2,7 +2,7 @@
 # Install the published CodeWizh archive into the current user's account.
 install_codewizh() (
     set -eu
-    selected=2.3.1
+    selected=2.1.1
     prefix=${XDG_DATA_HOME:-"$HOME/.local/share"}/codewizh
     bin_dir=$HOME/.local/bin
     modify_path=yes
@@ -22,7 +22,7 @@ install_codewizh() (
             --no-modify-path) modify_path=no; shift ;;
             --help)
                 echo 'Usage: sh install.sh [--version VERSION] [--prefix DIR] [--bin-dir DIR] [--archive-dir DIR] [--no-modify-path]'
-                echo 'Defaults to the latest stable release. Use --version with an exact published tag or version.'
+                echo 'Defaults to the recommended release. Use --version with an exact published tag or version.'
                 exit 0 ;;
             *) fail "Unknown option: $1" ;;
         esac
