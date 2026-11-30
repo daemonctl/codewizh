@@ -1,0 +1,155 @@
+{
+  "commands": {
+    "api": "Find HTTP routes and their handler locations.",
+    "callees": "Follow the calls made by a function.",
+    "callers": "Find the functions that call a symbol.",
+    "changes": "List symbol changes recorded by the last indexing pass.",
+    "ci-receipt": "Link JUnit test results to the exact revision that CI tested.",
+    "context": "Collect source locations and relationships around a symbol.",
+    "doctor": "Check the CLI, language workers and PDF renderer.",
+    "explore": "Gather code evidence for a symbol or route in one query.",
+    "find": "Locate a named declaration in the index.",
+    "impact": "Follow dependencies that could be affected by a change.",
+    "index": "Build or refresh the local code index.",
+    "mcp": "Serve the local index to an MCP client over standard input and output.",
+    "path": "Find a chain of calls between two symbols.",
+    "publish": "Export evidence from a configured multi-service workspace.",
+    "report": "Render a saved query result as a shareable file.",
+    "review": "Compare two Git revisions and identify affected code and tests.",
+    "setup": "Register CodeWizh with coding agents for the current project.",
+    "status": "Inspect the index and check whether source files have changed.",
+    "tests": "Find tests linked to a source file or symbol.",
+    "uninstall": "Remove the project's CodeWizh agent registrations.",
+    "watch": "Watch the project and refresh its index after edits.",
+    "why": "Explain a connection with source locations for each step."
+  },
+  "options": {
+    "--allow-service-root": "allow a workspace to index services under this additional directory",
+    "--repo": "worktree, Git repository or ZIP archive",
+    "--scope": "opaque project/tenant scope",
+    "--store": "directory for isolated SQLite databases",
+    "--version": "show program's version number and exit",
+    "--workspace": "customer-local workspace TOML manifest"
+  },
+  "schema": 1,
+  "source": "7fdebcfb3960e48671523f4afcfed8de254a58c5",
+  "tag": "v2.0.1",
+  "tasks": [
+    {
+      "id": "start",
+      "intro": "Install the CLI, then follow these steps in one terminal. The example needs Git and a network connection only for the clone.",
+      "label": "First query",
+      "steps": [
+        {
+          "code": "codewizh --version",
+          "text": "The number printed should match the release selected above.",
+          "title": "Check your version"
+        },
+        {
+          "code": "codewizh doctor",
+          "text": "Inspect the language workers and check whether PDF rendering is available.",
+          "title": "Check the installation"
+        },
+        {
+          "code": "git clone --depth 1 --branch v2.0.1 https://github.com/daemonctl/codewizh.git codewizh-demo\ncd codewizh-demo/examples/records",
+          "text": "Run this once in a directory where you want to keep the demo. It opens the small Go project from this release.",
+          "title": "Open the example project"
+        },
+        {
+          "code": "codewizh index",
+          "text": "Run this inside the example, or in the root of your own project. Run it again after editing source files.",
+          "title": "Build the index"
+        },
+        {
+          "code": "codewizh callers Clean",
+          "text": "In the Go example, the result names ReadStore in store.go.",
+          "title": "Find your first caller"
+        }
+      ],
+      "title": "Run your first query"
+    },
+    {
+      "id": "trace",
+      "intro": "Start in the indexed examples/records directory from First query. In your own project, use its route, symbol and source filename.",
+      "label": "Routes and tests",
+      "steps": [
+        {
+          "code": "codewizh api 'GET /records'",
+          "text": "Locate the registration of GET /records in http.go.",
+          "title": "Find the route"
+        },
+        {
+          "code": "codewizh why 'GET /records' Clean",
+          "text": "Follow the route through WriteRecords and ReadStore to Clean. Each hop includes a source location.",
+          "title": "Trace the call chain"
+        },
+        {
+          "code": "codewizh tests store.go",
+          "text": "Use the source filename to find TestReadStore in store_test.go.",
+          "title": "Find a related test"
+        }
+      ],
+      "title": "Trace a route to its tests"
+    },
+    {
+      "id": "pr",
+      "intro": "Use a full Git checkout of your own PR branch with its target ref available locally. Replace origin/main if your PR targets another branch.",
+      "label": "Compare a PR",
+      "steps": [
+        {
+          "code": "codewizh review --base \"$(git merge-base origin/main HEAD)\" --head HEAD",
+          "text": "Use the common ancestor as the base and the checked-out PR commit as the head.",
+          "title": "Review the two revisions"
+        },
+        {
+          "code": "codewizh review --base \"$(git merge-base origin/main HEAD)\" --head HEAD --html pr-review.html",
+          "text": "Create a standalone HTML review to share with a reviewer.",
+          "title": "Save the review"
+        }
+      ],
+      "title": "Compare a pull request"
+    },
+    {
+      "id": "reports",
+      "intro": "Start in the indexed examples/records directory. Save the query once, then render the same result in each available format.",
+      "label": "Export reports",
+      "steps": [
+        {
+          "code": "codewizh why 'GET /records' Clean --output records.json",
+          "text": "In the indexed Go example, save the route and its source locations in one JSON file.",
+          "title": "Save the evidence"
+        },
+        {
+          "code": "codewizh report records.json --format html --output records.html",
+          "text": "Open records.html in a browser to inspect or share the saved evidence.",
+          "title": "Create an HTML report"
+        },
+        {
+          "code": "codewizh report records.json --format pdf --output records.pdf",
+          "text": "Write a printable copy of the same snapshot to records.pdf. The published standalone package includes the renderer.",
+          "title": "Create a PDF report"
+        }
+      ],
+      "title": "Share a query as a report"
+    },
+    {
+      "id": "agents",
+      "intro": "Run setup in the project you want the agent to explore. Session updates refresh its local index while the agent is connected.",
+      "label": "Connect an agent",
+      "steps": [
+        {
+          "code": "codewizh setup --agents claude,codex --updates session",
+          "text": "Create the project registrations in .mcp.json and .codex/config.toml. Use claude or codex alone to register just that client.",
+          "title": "Connect both clients"
+        },
+        {
+          "code": "Use CodeWizh to trace GET /records to Clean. Show each source line and the related test.",
+          "kind": "prompt",
+          "text": "Reopen this project in Claude Code or Codex, then paste this prompt into the client. The example uses the Go project.",
+          "title": "Ask your agent"
+        }
+      ],
+      "title": "Connect Claude Code or Codex"
+    }
+  ]
+}
