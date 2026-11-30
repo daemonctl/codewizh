@@ -40,21 +40,6 @@ inputs:
   services:
     description: Optional local service manifest with consumer Git revisions
     default: ''
-  deployments:
-    description: Optional local manifest of installed revisions by environment
-    default: ''
-  inventory-repository:
-    description: Optional customer inventory repository with deployments.toml at its root
-    default: ''
-  inventory-ref:
-    description: Customer inventory branch or immutable SHA
-    default: codewizh-inventory
-  inventory-token:
-    description: Read-only credential for the inventory repository
-    default: ${{ github.token }}
-  require-environment:
-    description: Optional environment whose static check must pass after publishing evidence
-    default: ''
   producer:
     description: Name of the provider service in the manifest
     default: ''
@@ -67,15 +52,6 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Read customer deployment inventory
-      if: inputs.inventory-repository != ''
-      uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-      with:
-        repository: ${{ inputs.inventory-repository }}
-        ref: ${{ inputs.inventory-ref }}
-        token: ${{ inputs.inventory-token }}
-        persist-credentials: false
-        path: .codewizh/inventory-reader
     - name: Compare pinned revisions
       id: review
       shell: bash
@@ -93,9 +69,6 @@ runs:
         CW_CONTRACT: ${{ inputs.contract }}
         CW_SERVICE_ROOTS: ${{ inputs.allow-service-roots }}
         CW_SERVICES: ${{ inputs.services }}
-        CW_DEPLOYMENTS: ${{ inputs.deployments }}
-        CW_INVENTORY_REPO: ${{ inputs.inventory-repository }}
-        CW_REQUIRED_ENV: ${{ inputs.require-environment }}
         CW_PRODUCER: ${{ inputs.producer }}
         CW_GATE: ${{ inputs.fail-on-new }}
       run: |
@@ -114,14 +87,6 @@ runs:
         if [[ -n "$CW_FLOWS" ]]; then options+=(--flows "$CW_FLOWS"); fi
         if [[ -n "$CW_CONTRACT" ]]; then options+=(--contract "$CW_CONTRACT"); fi
         if [[ -n "$CW_SERVICES" ]]; then options+=(--services "$CW_SERVICES"); fi
-        if [[ -n "${CW_INVENTORY_REPO:-}" ]]; then
-          [[ -z "$CW_DEPLOYMENTS" ]] || { echo 'Select one deployment inventory source' >&2; exit 2; }
-          inventory="$GITHUB_WORKSPACE/.codewizh/inventory-reader"
-          options+=(--deployments "$inventory/deployments.toml" --inventory-ref "$(git -C "$inventory" rev-parse HEAD)")
-        elif [[ -n "$CW_DEPLOYMENTS" ]]; then
-          options+=(--deployments "$CW_DEPLOYMENTS")
-        fi
-        if [[ -n "$CW_REQUIRED_ENV" ]]; then options+=(--require-environment "$CW_REQUIRED_ENV"); fi
         if [[ -n "$CW_PRODUCER" ]]; then options+=(--producer "$CW_PRODUCER"); fi
         if [[ "$CW_GATE" == true ]]; then options+=(--fail-on-new); fi
         status=0
@@ -140,7 +105,7 @@ runs:
           ${{ steps.review.outputs.directory }}/review.json
           ${{ steps.review.outputs.directory }}/review.html
         if-no-files-found: error
-    - name: Apply review policy
+    - name: Apply architecture policy
       if: steps.review.outputs.status == '1'
       shell: bash
       run: exit 1

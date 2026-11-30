@@ -1,7 +1,5 @@
 import ts from "typescript";
-import { incrementalPlan, moduleContext } from "./incremental.mjs";
 import {nodeWeb} from "./node-web.mjs";
-import {commonJsPackages} from "./commonjs-packages.mjs";
 import path from "node:path";
 import fs from "node:fs";
 import { expressRoutes } from "./express-routes.mjs";
@@ -14,13 +12,11 @@ if (process.argv[2] === "--response-fields") {
   process.exit(0);
 }
 const sources = request.sources;
-const commonJs = commonJsPackages(sources);
 const virtual = "/codewizh/";
-const allFiles = Object.keys(sources)
+const files = Object.keys(sources)
   .filter((f) => /\.(?:[cm]?[jt]s|[jt]sx)$/.test(f))
   .sort();
-const sourcePaths = new Set(allFiles);
-const paths = new Map(allFiles.map((f) => [virtual + f, sources[f]]));
+const paths = new Map(files.map((f) => [virtual + f, sources[f]]));
 const configs = Object.keys(sources)
   .filter((f) => /(?:^|\/)(?:ts|js)config\.json$/.test(f))
   .map((f) => {
@@ -40,16 +36,8 @@ for (const [file, raw] of Object.entries(sources)) {
     }
   } catch { /* An invalid manifest cannot prove a package binding. */ }
 }
-const bindings = new Map(allFiles.map((f) => [f, new Set()]));
 function resolve(file, spec) {
   const bases = [];
-  if (/\.(?:c|m)?js$/.test(file) && spec.startsWith(".")) {
-    const target = commonJs.resolveRelative(file, spec);
-    if (sourcePaths.has(target)) {
-      bindings.get(file)?.add(target);
-      return target;
-    }
-  }
   if (spec.startsWith("."))
     bases.push(path.posix.join(path.posix.dirname(file), spec));
   else {
@@ -107,14 +95,9 @@ function resolve(file, spec) {
         ".mts",
         ".cts",
         "/index.ts",
-        "/index.tsx",
         "/index.js",
-        "/index.jsx",
       ])
-        if (paths.has(virtual + stem + ext)) {
-          bindings.get(file)?.add(stem + ext);
-          return stem + ext;
-        }
+        if (paths.has(virtual + stem + ext)) return stem + ext;
   return null;
 }
 const options = {
@@ -127,22 +110,11 @@ const options = {
   moduleResolution: ts.ModuleResolutionKind.Bundler,
   jsx: ts.JsxEmit.Preserve,
 };
-const trees = new Map();
-function sourceFile(name, target = options.target) {
-  if (!paths.has(name)) return undefined;
-  if (!trees.has(name)) trees.set(name, ts.createSourceFile(name, paths.get(name), target, true));
-  return trees.get(name);
-}
-const descriptions = new Map();
-function describe(file) {
-  if (!descriptions.has(file))
-    descriptions.set(file, moduleContext(sourceFile(virtual + file), resolve, file, sourcePaths, commonJs.isExpress));
-  return descriptions.get(file);
-}
-const plan = incrementalPlan(request.previous, request.changed, describe);
-const roots = plan ? allFiles.filter((f) => plan.context.has(f)) : allFiles;
 const host = {
-  getSourceFile: sourceFile,
+  getSourceFile: (name, target) =>
+    paths.has(name)
+      ? ts.createSourceFile(name, paths.get(name), target, true)
+      : undefined,
   getDefaultLibFileName: () => "no-lib.d.ts",
   writeFile() {},
   getCurrentDirectory: () => virtual,
@@ -161,15 +133,13 @@ const host = {
     });
   },
 };
-const program = ts.createProgram(roots.map((f) => virtual + f), options, host);
-const files = allFiles.filter((f) => program.getSourceFile(virtual + f));
+const program = ts.createProgram([...paths.keys()], options, host);
 const checker = program.getTypeChecker();
 const declared = new Map();
 const reassigned = new Set();
-const sharedWrites = new Set();
 const inputs = new Map();
-const jsRoutes = expressRoutes(plan ? Object.fromEntries(files.map((f) => [f, sources[f]])) : sources, resolve, (file) =>
-  program.getSourceFile(virtual + file), commonJs.isExpress,
+const jsRoutes = expressRoutes(sources, resolve, (file) =>
+  program.getSourceFile(virtual + file),
 );
 const lineOf = (tree, pos) => tree.getLineAndCharacterOfPosition(pos).line + 1;
 function fname(n) {
@@ -193,10 +163,7 @@ for (const file of files) {
       n.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
       ts.isIdentifier(n.left)
     ) {
-      const binding = checker.getSymbolAtLocation(n.left);
-      reassigned.add(binding);
-      if (!binding || binding.declarations?.some((d) => d.getSourceFile() !== tree))
-        sharedWrites.add(file);
+      reassigned.add(checker.getSymbolAtLocation(n.left));
     }
     if (
       ts.isVariableDeclaration(n) &&
@@ -278,11 +245,6 @@ for (const file of files) {
       reason: "javascript_parse_failed",
     });
 }
-// A new write to a global binding can invalidate callers outside the import graph.
-if (plan && [...sharedWrites].some((file) => plan.affected.has(file))) {
-  fs.writeFileSync(1, JSON.stringify({ retry_full: true }));
-  process.exit(0);
-}
 function targets(expr) {
   const slot = ts.isPropertyAccessExpression(expr) ? expr.name : expr;
   let sym = checker.getSymbolAtLocation(slot);
@@ -291,7 +253,7 @@ function targets(expr) {
     .map((d) => declared.get(d))
     .filter(Boolean);
   if (direct.length) return direct;
-  // Resolve a stable member binding to a literal require or awaited import.
+  // Resolve an imported member only for one stable binding to a literal local require.
   if (reassigned.has(sym) || sym?.declarations?.length !== 1) return [];
   for (const d of sym?.declarations || []) {
     let init, member;
@@ -306,25 +268,26 @@ function targets(expr) {
       init = d.initializer.expression;
       member = d.initializer.name.text;
     } else continue;
-    if (!init) continue;
-    const awaited = ts.isAwaitExpression(init);
-    const call = awaited ? init.expression : init;
-    if (!ts.isCallExpression(call) || !call.arguments[0] || !ts.isStringLiteral(call.arguments[0]))
+    if (
+      !init ||
+      !ts.isCallExpression(init) ||
+      init.expression.getText() !== "require" ||
+      checker
+        .getSymbolAtLocation(init.expression)
+        ?.declarations?.some(
+          (d) =>
+            d.getSourceFile() === init.getSourceFile() &&
+            (ts.isParameter(d) ||
+              ts.isVariableDeclaration(d) ||
+              ts.isFunctionDeclaration(d)),
+        ) ||
+      !init.arguments[0] ||
+      !ts.isStringLiteral(init.arguments[0])
+    )
       continue;
-    if (awaited) {
-      if (call.expression.kind !== ts.SyntaxKind.ImportKeyword || d.initializer && ts.isBindingElement(d))
-        continue;
-    } else {
-      if (call.expression.getText() !== "require") continue;
-      const shadowed = checker.getSymbolAtLocation(call.expression)?.declarations?.some(
-        (decl) => decl.getSourceFile() === call.getSourceFile() &&
-          (ts.isParameter(decl) || ts.isVariableDeclaration(decl) || ts.isFunctionDeclaration(decl)),
-      );
-      if (shadowed) continue;
-    }
     const dest = resolve(
       d.getSourceFile().fileName.slice(virtual.length),
-      call.arguments[0].text,
+      init.arguments[0].text,
     );
     if (!dest) continue;
     const exports = checker.getSymbolAtLocation(
@@ -335,11 +298,7 @@ function targets(expr) {
       checker.getExportsOfModule(exports).find((e) => e.name === member);
     if (match && match.declarations?.length === 1) {
       let exported = match;
-      if (exported.flags & ts.SymbolFlags.Alias) {
-        if (checker.getTypeOnlyAliasDeclaration(exported)) return [];
-        exported = checker.getAliasedSymbol(exported);
-      }
-      const prop = exported.valueDeclaration;
+      const prop = match.valueDeclaration;
       if (prop && ts.isShorthandPropertyAssignment(prop))
         exported = checker.getShorthandAssignmentValueSymbol(prop) || match;
       if (prop && ts.isPropertyAssignment(prop))
@@ -360,27 +319,6 @@ for (const file of files) {
     u = inputs.get(file);
   function calls(n, owner = "<module>") {
     owner = declared.get(n)?.[1] || owner;
-    if (ts.isJsxOpeningElement(n) || ts.isJsxSelfClosingElement(n)) {
-      const tag = n.tagName;
-      const intrinsic = ts.isIdentifier(tag) && ts.isIntrinsicJsxName(tag.text);
-      if (!intrinsic && !ts.isJsxNamespacedName(tag)) {
-        const slot = ts.isPropertyAccessExpression(tag) ? tag.name : tag;
-        const binding = checker.getSymbolAtLocation(slot);
-        let root = tag;
-        while (ts.isPropertyAccessExpression(root)) root = root.expression;
-        const rootBinding = checker.getSymbolAtLocation(root);
-        const stable = [binding, rootBinding].every((s) =>
-          s && !checker.getTypeOnlyAliasDeclaration(s) && !reassigned.has(s));
-        u.references.push({
-          owner,
-          label: tag.getText().slice(0, 160),
-          line: lineOf(tree, tag.getStart(tree)),
-          targets: stable ? targets(tag) : [],
-          rule: "typescript_jsx_component",
-          kind: "calls",
-        });
-      }
-    }
     if (ts.isCallExpression(n)) {
       const expr = n.expression;
       let verb;
@@ -440,21 +378,5 @@ for (const file of files) {
     });
   }
 }
-nodeWeb({program, checker, virtual, files, inputs, declared, reassigned, targets, isExpress:commonJs.isExpress});
-const output = [...inputs.values()].filter((u) => !plan || plan.affected.has(u.file));
-for (const u of output) {
-  const context = describe(u.file);
-  // Include bindings actually used by the type checker and by the CJS/route resolvers.
-  const deps = new Set([...context.imports, ...bindings.get(u.file)]);
-  for (const ref of u.references) {
-    for (const [target] of ref.targets) {
-      if (target !== u.file && sourcePaths.has(target)) deps.add(target);
-    }
-  }
-  u.js_context = {
-    ...context,
-    ambient: context.ambient || sharedWrites.has(u.file),
-    dependencies: [...deps].sort(),
-  };
-}
-process.stdout.write(JSON.stringify({ units: output, parsed: trees.size, partial: Boolean(plan) }));
+nodeWeb({program, checker, virtual, files, inputs, declared, reassigned, targets});
+process.stdout.write(JSON.stringify([...inputs.values()]));

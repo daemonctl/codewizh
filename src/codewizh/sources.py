@@ -11,7 +11,8 @@ from pathlib import Path, PurePosixPath
 
 from .identity import digest, fingerprint
 
-MAX_FILES = 12_000
+DEFAULT_MAX_FILES = 12_000
+MAX_CONFIGURED_FILES = 48_000
 MAX_FILE = 2 * 1024 * 1024
 MAX_TOTAL = 48 * 1024 * 1024
 MAX_ZIP_BYTES = 96 * 1024 * 1024
@@ -85,7 +86,7 @@ class Snapshot:
     identity: str
 
 
-def read_work_file(root, name, *, limit=MAX_FILE):
+def read_work_file(root, name):
     """Read an ordinary source file through directory handles rooted in the checkout."""
     if not valid_name(name):
         return None
@@ -105,7 +106,7 @@ def read_work_file(root, name, *, limit=MAX_FILE):
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 return None
             with os.fdopen(fd, "rb", closefd=False) as stream:
-                return stream.read(limit + 1)
+                return stream.read(MAX_FILE + 1)
         finally:
             os.close(fd)
     except OSError as exc:
@@ -116,7 +117,16 @@ def read_work_file(root, name, *, limit=MAX_FILE):
         os.close(parent)
 
 
-def git_tree(root, ref):
+def file_limit():
+    raw = os.environ.get("CODEWIZH_MAX_FILES")
+    if raw is None:
+        return DEFAULT_MAX_FILES
+    if not raw.isascii() or not raw.isdecimal() or len(raw) > 5 or not 1 <= int(raw) <= MAX_CONFIGURED_FILES:
+        raise ValueError(f"CODEWIZH_MAX_FILES must be an integer from 1 to {MAX_CONFIGURED_FILES}")
+    return int(raw)
+
+
+def git_tree(root, ref, max_files):
     from dulwich.errors import NotGitRepository
     from dulwich.object_store import iter_tree_contents
     from dulwich.objectspec import parse_commit
@@ -144,14 +154,20 @@ def git_tree(root, ref):
             blob = repo.object_store[entry.sha]
             length = blob.raw_length()
             total += length
-            check_bounds(name, length, total, len(contents) + 1)
+            check_bounds(name, length, total, len(contents) + 1, max_files)
             contents[name] = blob.data
         return commit.id.decode("ascii"), contents
 
 
-def check_bounds(name, size, total, count):
-    if not valid_name(name) or size > MAX_FILE or total > MAX_TOTAL or count > MAX_FILES:
-        raise ValueError(f"Source path or snapshot limit exceeded: {name!r}")
+def check_bounds(name, size, total, count, max_files):
+    if not valid_name(name):
+        raise ValueError(f"Invalid source path: {name!r}")
+    if count > max_files:
+        raise ValueError(f"Snapshot exceeds the {max_files:,} eligible-file limit at {name!r}. Adjust CODEWIZH_MAX_FILES if needed.")
+    if size > MAX_FILE:
+        raise ValueError(f"Source exceeds the {MAX_FILE:,}-byte per-file limit: {name!r}")
+    if total > MAX_TOTAL:
+        raise ValueError(f"Snapshot exceeds the {MAX_TOTAL:,}-byte total limit at {name!r}")
 
 
 def disk_paths(root):
@@ -185,7 +201,7 @@ def work_paths(root):
                 yield name
 
 
-def zip_contents(source):
+def zip_contents(source, max_files):
     if not source.is_file():
         raise ValueError("Expected a regular ZIP archive")
     contents = {}
@@ -215,11 +231,11 @@ def zip_contents(source):
                     raise ValueError(f"Duplicate archive member: {name}")
                 if item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
                     raise ValueError("Source ZIP members must use Store or Deflate")
-                check_bounds(name, item.file_size, total + item.file_size, len(contents) + 1)
+                check_bounds(name, item.file_size, total + item.file_size, len(contents) + 1, max_files)
                 with archive.open(item) as entry:
                     raw = entry.read(MAX_FILE + 1)
                 total += len(raw)
-                check_bounds(name, len(raw), total, len(contents) + 1)
+                check_bounds(name, len(raw), total, len(contents) + 1, max_files)
                 if len(raw) != item.file_size:
                     raise ValueError("Incomplete ZIP member")
                 contents[name] = raw
@@ -228,12 +244,13 @@ def zip_contents(source):
 
 def read_snapshot(source: Path, ref: str | None = None) -> Snapshot:
     source = Path(source).resolve(strict=True)
+    max_files = file_limit()
     contents, revision, total = {}, None, 0
     if ref is not None:
         if not source.is_dir() or not ref:
             raise ValueError("A Git directory and nonempty revision are required")
         origin = "git"
-        revision, contents = git_tree(source, ref)
+        revision, contents = git_tree(source, ref, max_files)
     elif source.is_dir():
         origin = "worktree"
         for name in work_paths(source):
@@ -243,10 +260,10 @@ def read_snapshot(source: Path, ref: str | None = None) -> Snapshot:
             if raw is None:
                 continue
             total += len(raw)
-            check_bounds(name, len(raw), total, len(contents) + 1)
+            check_bounds(name, len(raw), total, len(contents) + 1, max_files)
             contents[name] = raw
     else:
         origin = "zip"
-        contents = zip_contents(source)
+        contents = zip_contents(source, max_files)
     manifest = {name: digest(raw) for name, raw in contents.items()}
     return Snapshot(origin, revision, contents, manifest, fingerprint(manifest))
