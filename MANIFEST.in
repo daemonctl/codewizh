@@ -4,5 +4,3 @@ prune native/js/node_modules
 recursive-include examples/records *.go go.mod
 include tools/install.sh release-keys/codewizh-public.pem
 include action.yml
-recursive-include actions *.yml *.sh
-recursive-include src/codewizh/skills SKILL.md

@@ -55,11 +55,6 @@ export function responseFields(files) {
           const value = trace(n);
           if (value?.type === "json" && value.path.length)
             hits.push({site:value.site.id, field:value.path, line:line(n)});
-          else if (ts.isElementAccessExpression(n) && !ts.isStringLiteral(n.argumentExpression)) {
-            const container = trace(n.expression);
-            if (container?.type === "json")
-              hits.push({site:container.site.id, field:null, line:line(n)});
-          }
         }
         ts.forEachChild(n, inspect);
       }

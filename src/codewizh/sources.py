@@ -85,7 +85,7 @@ class Snapshot:
     identity: str
 
 
-def read_work_file(root, name, *, limit=MAX_FILE):
+def read_work_file(root, name):
     """Read an ordinary source file through directory handles rooted in the checkout."""
     if not valid_name(name):
         return None
@@ -105,7 +105,7 @@ def read_work_file(root, name, *, limit=MAX_FILE):
             if not stat.S_ISREG(os.fstat(fd).st_mode):
                 return None
             with os.fdopen(fd, "rb", closefd=False) as stream:
-                return stream.read(limit + 1)
+                return stream.read(MAX_FILE + 1)
         finally:
             os.close(fd)
     except OSError as exc:

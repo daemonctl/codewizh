@@ -1,6 +1,6 @@
 """Static source intelligence for local repositories."""
 
-__version__ = "2.3.1"
+__version__ = "2.1.2"
 
 
 def __getattr__(name):

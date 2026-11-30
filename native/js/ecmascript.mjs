@@ -4,10 +4,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse } from "acorn";
 import { analyze } from "eslint-scope";
-import {commonJsPackages} from "./commonjs-packages.mjs";
 
 const sources = JSON.parse(fs.readFileSync(0, "utf8")).sources;
-const commonJs = commonJsPackages(sources);
 const units = new Map(),
   names = new WeakMap(),
   variables = new WeakMap(),
@@ -45,8 +43,6 @@ function children(n, visit) {
 }
 function resolve(file, spec) {
   if (!spec?.startsWith(".")) return null;
-  const target = commonJs.resolveRelative(file, spec);
-  if (target && units.has(target)) return target;
   const b = path.posix.join(path.posix.dirname(file), spec);
   return (
     ["", ".js", ".mjs", ".cjs", "/index.js", "/index.mjs", "/index.cjs"]
@@ -158,7 +154,7 @@ function moduleBinding(n) {
   return null;
 }
 function expressFactory(u, n) {
-  if (commonJs.isExpress(u.file, required(n))) return "express";
+  if (required(n) === "express") return "express";
   if (
     n?.type === "MemberExpression" &&
     prop(n) === "Router" &&
@@ -169,9 +165,9 @@ function expressFactory(u, n) {
   const v = variables.get(n);
   if (writable(v)) return null;
   const d = v.defs[0];
-  if (d.type === "ImportBinding" && commonJs.isExpress(u.file, d.parent.source.value))
+  if (d.type === "ImportBinding" && d.parent.source.value === "express")
     return d.node.imported?.name || "express";
-  if (d.type === "Variable" && commonJs.isExpress(u.file, required(d.node.init))) {
+  if (d.type === "Variable" && required(d.node.init) === "express") {
     if (d.node.id.type === "Identifier") return "express";
     const key = d.node.id.properties?.find((p) => p.value?.name === n.name);
     return key?.key?.name || null;
