@@ -2,6 +2,10 @@
   "use strict";
   // English copy is the fallback for new release entries until a translation is available.
   const messages = {
+    "Open .codewizh/index.sqlite3 in your project. The index_path field shows the active SQLite file.": "Projenizdeki .codewizh/index.sqlite3 dosyasını açın. index_path alanı kullanılan SQLite dosyasını gösterir.",
+    "Active SQLite database in the project and migration of existing indexes": "Proje içinde etkin SQLite veritabanı ve mevcut indeksin taşınması",
+    "Project SQLite database opened and checked": "Projedeki SQLite dosyası açıldı ve bütünlüğü doğrulandı",
+    "1,002 files indexed and reused": "1.002 dosya indekslendi ve yeniden kullanıldı",
     "Locate the index": "İndeks dosyasını bulun",
     "Read index_path for the full SQLite path. The project folder .codewizh contains a short guide.": "SQLite dosyasının tam yolunu index_path alanında görebilirsiniz. Projedeki .codewizh klasöründe kısa bir açıklama bulunur.",
     "Project folder and exact SQLite path from index or status": "Projede .codewizh klasörü ve index veya status çıktısında SQLite dosyasının tam yolu",

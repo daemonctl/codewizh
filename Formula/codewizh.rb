@@ -1,24 +1,24 @@
 class Codewizh < Formula
   desc "Local code intelligence and change impact analysis"
   homepage "https://daemonctl.github.io/codewizh/"
-  version "2.1.2"
+  version "2.1.3"
   license "MIT"
   preserve_rpath
 
   on_macos do
-    url "https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-macos-arm64.tar.gz"
-    sha256 "78ff133c10db0a2671392df7f9c41ff3bc87bcd679364f71eae41c06708d292f"
+    url "https://github.com/daemonctl/codewizh/releases/download/v2.1.3/codewizh-2.1.3-macos-arm64.tar.gz"
+    sha256 "5c2ebe3039fccd1d31cc05d527ca662fe3b8927856d8dfc5fc6a3b2717badc75"
     depends_on arch: :arm64
     depends_on macos: :ventura
   end
 
   on_linux do
     if Hardware::CPU.arm?
-      url "https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-linux-arm64.tar.gz"
-      sha256 "e03a788c01d954f355546f8322d7d8d665cbee2b79e46edf5b61e981e3847ad9"
+      url "https://github.com/daemonctl/codewizh/releases/download/v2.1.3/codewizh-2.1.3-linux-arm64.tar.gz"
+      sha256 "235a07d86f6b7491bdebb6a177cf2e04a5ea116b37199f4e3351d52bcd59e7e8"
     else
-      url "https://github.com/daemonctl/codewizh/releases/download/v2.1.2/codewizh-2.1.2-linux-amd64.tar.gz"
-      sha256 "cabedda818571fe58146381f3a5abfbce7eb96ce70e49b50d8e67dec4813f844"
+      url "https://github.com/daemonctl/codewizh/releases/download/v2.1.3/codewizh-2.1.3-linux-amd64.tar.gz"
+      sha256 "12cbe33ca81a11bae055b6225780816d82d826933b7f7f4d1a674ab210bc44c1"
     end
   end
 
