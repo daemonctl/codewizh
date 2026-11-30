@@ -61,7 +61,7 @@
   const exampleCopy = byId("copy");
   enableCopy(exampleCopy, byId("command"), "the example query");
   exampleCopy.hidden = false;
-  for (const pre of document.querySelectorAll("#install pre")) {
+  for (const pre of document.querySelectorAll("#install pre, #version-history pre")) {
     const code = pre.querySelector("code");
     if (!code) continue;
     const wrapper = el("div", undefined, "install-snippet");
