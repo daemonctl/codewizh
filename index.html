@@ -4,6 +4,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" type="image/svg+xml" sizes="any" href="./codewizh-bee.svg" />
+    <meta name="codewizh-unlisted" content="v2.2.2 v2.3.1" />
+    <link rel="alternate" hreflang="en" href="https://daemonctl.github.io/codewizh/?lang=en" />
+    <link rel="alternate" hreflang="tr" href="https://daemonctl.github.io/codewizh/?lang=tr" />
     <meta name="theme-color" content="#f8f9f5" />
     <meta
       name="description"
@@ -106,6 +109,15 @@
       .text-link:hover {
         color: var(--green);
         text-decoration: underline;
+      }
+      .site-languages { display: inline-flex; flex: none; gap: .125rem; padding: 2px; border: 1px solid #a9b9ac; border-radius: 2rem; }
+      .site-languages a { display: grid; place-items: center; min-height: 32px; min-width: 3.25rem; padding: .12rem .55rem; border-radius: 1.75rem; color: var(--green); font-size: .87rem; font-weight: 650; text-decoration: none; }
+      .site-languages a[aria-current="true"] { background: var(--green); color: white; }
+      .site-languages a:hover { text-decoration: underline; }
+      @media (max-width: 740px) {
+        .header.wrap { display: grid; grid-template-columns: 1fr auto; row-gap: .25rem; padding-block: .65rem; }
+        .header .site-languages { grid-column: 2; grid-row: 1; }
+        .header nav { grid-column: 1 / -1; grid-row: 2; margin: 0; justify-content: space-between; }
       }
       .nav-git {
         border: 1px solid #97a59a;
@@ -717,6 +729,7 @@
       }
     </style>
     <link rel="stylesheet" href="./command-guide.css" />
+    <script defer src="./site-language.js"></script>
     <script defer src="./command-guide.js"></script>
   </head>
   <body>
@@ -734,14 +747,18 @@
           >GitHub</a
         >
       </nav>
+      <div class="site-languages" role="group" aria-label="Site language">
+        <a href="?lang=en" hreflang="en" lang="en" aria-label="English">English</a>
+        <a href="?lang=tr" hreflang="tr" lang="tr" aria-label="Türkçe">Türkçe</a>
+      </div>
     </header>
     <main id="main">
       <section class="wrap hero" aria-labelledby="title">
         <div>
           <a
             class="version"
-            href="https://github.com/daemonctl/codewizh/releases/tag/v2.3.1"
-            >CodeWizh v2.3.1</a
+            href="https://github.com/daemonctl/codewizh/releases/tag/v2.1.1"
+            >CodeWizh v2.1.1</a
           >
           <h1 id="title">
             <span>See where</span><span>your code <em>leads.</em></span>
@@ -930,12 +947,12 @@ store.go:3  Clean
                 <a
                   class="archive"
                   aria-label="Download macOS Apple Silicon archive"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-macos-arm64.tar.gz"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-macos-arm64.tar.gz"
                   >Download</a
                 ><a
                   class="hash"
                   aria-label="macOS Apple Silicon SHA-256 checksum"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-macos-arm64.tar.gz.sha256"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-macos-arm64.tar.gz.sha256"
                   >SHA-256</a
                 >
               </div>
@@ -946,12 +963,12 @@ store.go:3  Clean
                 <a
                   class="archive"
                   aria-label="Download Linux x86-64 archive"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-amd64.tar.gz"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-amd64.tar.gz"
                   >Download</a
                 ><a
                   class="hash"
                   aria-label="Linux x86-64 SHA-256 checksum"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-amd64.tar.gz.sha256"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-amd64.tar.gz.sha256"
                   >SHA-256</a
                 >
               </div>
@@ -960,12 +977,12 @@ store.go:3  Clean
                 <a
                   class="archive"
                   aria-label="Download Linux ARM64 archive"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-arm64.tar.gz"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-arm64.tar.gz"
                   >Download</a
                 ><a
                   class="hash"
                   aria-label="Linux ARM64 SHA-256 checksum"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.3.1/codewizh-2.3.1-linux-arm64.tar.gz.sha256"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-linux-arm64.tar.gz.sha256"
                   >SHA-256</a
                 >
               </div>
@@ -983,9 +1000,7 @@ store.go:3  Clean
           <label class="version-picker" hidden for="install-version">Install version
             <select id="install-version">
 <!-- install-versions:start -->
-<option value="latest" data-tag="v2.3.1" data-version="2.3.1">Latest stable (v2.3.1)</option>
-<option value="v2.3.1" data-version="2.3.1">v2.3.1</option>
-<option value="v2.2.2" data-version="2.2.2">v2.2.2</option>
+<option value="latest" data-tag="v2.1.1" data-version="2.1.1">Recommended (v2.1.1)</option>
 <option value="v2.1.1" data-version="2.1.1">v2.1.1</option>
 <option value="v2.0.1" data-version="2.0.1">v2.0.1</option>
 <option value="v1.0.1" data-version="1.0.1">v1.0.1</option>
@@ -1009,30 +1024,30 @@ store.go:3  Clean
   brew install daemonctl/codewizh/codewizh</code></pre>
               <p class="note">Homebrew verifies the release archive. Run <code>codewizh --version</code> to confirm the installed version.</p>
               </div>
-              <p class="note" id="brew-pinned" hidden>Homebrew follows the latest stable release. Use the shell installer, pip or a manual download to install this exact version.</p>
+              <p class="note" id="brew-pinned" hidden>Homebrew installs the recommended version. Use the shell installer, pip or a manual download to install this exact version.</p>
             </details>
             <details><summary>pip · Python 3.12+</summary>
-              <pre tabindex="0" aria-label="pip installation command"><code id="pip-command">python -m pip install -r https://daemonctl.github.io/codewizh/install/v2.3.1.txt</code></pre>
-              <p class="note">Run in a Python virtual environment. pip selects the wheel for your platform, verifies its SHA-256 and installs PDF support. <a id="pip-manifest" href="./install/v2.3.1.txt">View the pinned wheels</a>.</p>
+              <pre tabindex="0" aria-label="pip installation command"><code id="pip-command">python -m pip install -r https://daemonctl.github.io/codewizh/install/v2.1.1.txt</code></pre>
+              <p class="note">Run in a Python virtual environment. pip selects the wheel for your platform, verifies its SHA-256 and installs PDF support. <a id="pip-manifest" href="./install/v2.1.1.txt">View the pinned wheels</a>.</p>
             </details>
             <details><summary>Manual archive installation</summary>
               <p class="note">Download the archive and its matching SHA-256 file. From that folder, run the commands for your system.</p>
             <details><summary>macOS · Apple Silicon</summary>
-              <pre tabindex="0" aria-label="macOS installation commands"><code>bundle=<span data-bundle="macos-arm64">codewizh-2.3.1-macos-arm64</span>
+              <pre tabindex="0" aria-label="macOS installation commands"><code>bundle=<span data-bundle="macos-arm64">codewizh-2.1.1-macos-arm64</span>
 shasum -a 256 -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
   export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
   codewizh --version</code></pre>
             </details>
             <details><summary>Linux · x86-64</summary>
-              <pre tabindex="0" aria-label="Linux x86-64 installation commands"><code>bundle=<span data-bundle="linux-amd64">codewizh-2.3.1-linux-amd64</span>
+              <pre tabindex="0" aria-label="Linux x86-64 installation commands"><code>bundle=<span data-bundle="linux-amd64">codewizh-2.1.1-linux-amd64</span>
 sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
   export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
   codewizh --version</code></pre>
             </details>
             <details><summary>Linux · ARM64</summary>
-              <pre tabindex="0" aria-label="Linux ARM64 installation commands"><code>bundle=<span data-bundle="linux-arm64">codewizh-2.3.1-linux-arm64</span>
+              <pre tabindex="0" aria-label="Linux ARM64 installation commands"><code>bundle=<span data-bundle="linux-arm64">codewizh-2.1.1-linux-arm64</span>
 sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
   export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
@@ -1042,23 +1057,16 @@ sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
           </div>
           <div class="install-options">
             <details id="update-install"><summary>Update an existing installation</summary>
-              <p class="note">For a shell install, rerun the shell command above with your original prefix and bin directory. Homebrew follows the latest stable release. In a Python virtual environment, pip can upgrade to the version selected above.</p>
+              <p class="note">For a shell install, rerun the shell command above with your original prefix and bin directory. Homebrew installs the recommended version. In a Python virtual environment, pip can upgrade to the version selected above.</p>
               <pre tabindex="0" aria-label="Update CodeWizh with Homebrew"><code>brew update &amp;&amp; brew upgrade daemonctl/codewizh/codewizh</code></pre>
-              <pre tabindex="0" aria-label="Upgrade the selected pip package"><code id="pip-upgrade-command">python -m pip install --upgrade -r https://daemonctl.github.io/codewizh/install/v2.3.1.txt</code></pre>
+              <pre tabindex="0" aria-label="Upgrade the selected pip package"><code id="pip-upgrade-command">python -m pip install --upgrade -r https://daemonctl.github.io/codewizh/install/v2.1.1.txt</code></pre>
               <p class="note">After upgrading, run <code>codewizh index</code> in your project. Run <code>codewizh setup</code> if you use Claude Code or Codex. In these releases, <code>codewizh uninstall</code> removes the current project’s agent registrations.</p>
             </details>
             <details id="index-location"><summary>Find your local index</summary>
               <p class="note">The v2 maintenance packages listed below store SQLite indexes in <code>~/.local/state/codewizh/</code> by default. If <code>XDG_STATE_HOME</code> is an absolute path, look under <code>$XDG_STATE_HOME/codewizh/</code>. From your project directory, build the index and check it against the current files.</p>
               <pre tabindex="0" aria-label="Build and check the project index"><code>codewizh index
 codewizh status --check</code></pre>
-              <p class="note">The original v2 engines used <code>.codewizh/</code> inside the checkout. The v2.3.1 managed launcher uses the user state directory even when a project selects one of those earlier engines. <a href="#version-history">Compare the four release lines</a>.</p>
-            </details>
-            <details id="managed-launcher"><summary>Pin a project with the v2.3.1 managed launcher</summary>
-              <p class="note">From a trusted checkout of the public v2.3.1 tag, install the launcher with the public signing key shipped in that tag.</p>
-              <pre tabindex="0" aria-label="Install the signed project-aware launcher"><code>sh tools/install.sh --version 2.3.1 --trusted-key release-keys/codewizh-public.pem --source https://github.com/daemonctl/codewizh/releases/download</code></pre>
-              <p class="note">Then run the following in your own project. This example pins the 2.0 maintenance release in <code>.codewizh-version</code>. Other projects keep their selected version.</p>
-              <pre tabindex="0" aria-label="Pin and check the project engine"><code>"$HOME/.local/share/codewizh/bin/codewizh" use 2.0.1
-"$HOME/.local/share/codewizh/bin/codewizh" --version</code></pre>
+              <p class="note">The original v2 engines used <code>.codewizh/</code> inside the checkout. <a href="#version-history">Compare the four release lines</a>.</p>
             </details>
           </div>
           <div class="first-query">
@@ -1107,7 +1115,7 @@ codewizh --repo "$demo" index &amp;&amp;
         <p class="section-copy">Compare the features shipped in each release. Open the package checks to see what ran on each platform and inspect the verification report.</p>
         <div id="version-history" class="version-lineage" aria-labelledby="lineage-title">
           <h3 id="lineage-title">From the original v2 engines to their maintenance releases</h3>
-          <p>Use this table to match an earlier engine to its security update. Each guide opens the commands for the corresponding public package.</p>
+          <p>See what each v2 release line introduced. The links open the command guides for the versions offered on this page.</p>
           <table class="history-table" aria-labelledby="lineage-title">
             <thead><tr><th scope="col">Earlier engine</th><th scope="col">What arrived in this line</th><th scope="col">Maintenance guide</th></tr></thead>
             <tbody>
@@ -1133,22 +1141,14 @@ codewizh --repo "$demo" index &amp;&amp;
               <tr>
                 <th scope="row">v2.2.0</th>
                 <td data-label="What arrived">Check an API change against the consumer revision deployed in each environment.
-                  <details><summary>Check a deployment environment</summary><p>Supply your OpenAPI file, service manifest and deployment inventory. Replace <code>users</code> and <code>qa</code> with names from those files. An incompatible or unverified environment gives a nonzero exit status.</p>
-                    <pre tabindex="0" aria-label="Review a deployed API contract"><code>codewizh review --base "$(git rev-parse HEAD~1)" --head HEAD \
-  --contract openapi.json --producer users --services services.toml \
-  --deployments deployments.toml --require-environment qa --output review.json</code></pre>
-                  </details>
                 </td>
-                <td data-label="Maintenance guide"><a href="?version=v2.2.2#commands">v2.2.2 commands</a></td>
+                <td data-label="Maintenance guide">Historical milestone</td>
               </tr>
               <tr>
                 <th scope="row">v2.3.0</th>
                 <td data-label="What arrived">Pin an engine per project, record deployments and compare recommended tests with observed results.
-                  <details><summary>Save a review for a coding agent</summary><p>Save the two-revision result and register it so the project’s coding agents can open the same evidence.</p>
-                    <pre tabindex="0" aria-label="Register a review for agents"><code>codewizh review --base "$(git rev-parse HEAD~1)" --head HEAD --output review.json --register</code></pre>
-                  </details>
                 </td>
-                <td data-label="Maintenance guide"><a href="?version=v2.3.1#commands">v2.3.1 commands</a></td>
+                <td data-label="Maintenance guide">Historical milestone</td>
               </tr>
             </tbody>
           </table>
@@ -1158,32 +1158,6 @@ codewizh --repo "$demo" index &amp;&amp;
           <thead><tr><th scope="col">Release</th><th scope="col">Included features</th><th scope="col">Package tests</th></tr></thead>
           <tbody>
 <!-- release-history:start -->
-<!-- release-row v2.3.1 4dbda9011da4d0981935113ca233f4e1579fcbdf -->
-<tr>
-  <th scope="row"><a class="catalog-version" href="https://github.com/daemonctl/codewizh/releases/tag/v2.3.1">v2.3.1</a><small>Stable · 2026-11-30</small></th>
-  <td data-label="Included features"><ul><li>Incremental SQLite indexing with adapters for ten languages</li><li>HTTP routes, call paths, change impact and related tests with source locations</li><li>HTML and PDF reports from a saved query</li><li>Local MCP integration for Claude Code and Codex</li><li>Pull request impact reviews from the CLI and GitHub Actions</li><li>Changed-line coverage linked to a tested revision</li><li>API change impact for known deployed consumer revisions</li><li>Recommended tests with CI execution evidence</li><li>Project version selection and ready-made impact and review tasks for coding agents</li></ul></td>
-  <td data-label="Package tests"><strong class="test-result">3 of 3 platforms passed</strong>
-    <details><summary>Checks and evidence</summary>
-      <ul class="platform-results"><li>macOS Apple Silicon <span>· 8 checks passed</span></li><li>Linux x86-64 <span>· 8 checks passed</span></li><li>Linux ARM64 <span>· 8 checks passed</span></li></ul>
-      <p>Checked on each platform</p><ul><li>Signed installer check</li><li>CLI version</li><li>Language workers and PDF renderer available</li><li>Indexed symbol and source line</li><li>pip installation, dependency check and caller at its source line</li><li>PR review across two commits</li><li>Project version selection</li><li>Claude Code and Codex registrations and skills</li></ul>
-      <p class="evidence-links"><a href="https://github.com/daemonctl/codewizh/releases/download/v2.3.1/qualification.json">Verification report (JSON)</a> · <a href="https://github.com/daemonctl/codewizh/tree/4dbda9011da4d0981935113ca233f4e1579fcbdf">Tested source 4dbda90</a></p>
-    </details>
-  </td>
-</tr>
-<!-- /release-row -->
-<!-- release-row v2.2.2 182e52e2788c13a0e3bdf413024ca61085407394 -->
-<tr>
-  <th scope="row"><a class="catalog-version" href="https://github.com/daemonctl/codewizh/releases/tag/v2.2.2">v2.2.2</a><small>Stable · 2026-11-30</small></th>
-  <td data-label="Included features"><ul><li>Incremental SQLite indexing with adapters for ten languages</li><li>HTTP routes, call paths, change impact and related tests with source locations</li><li>HTML and PDF reports from a saved query</li><li>Local MCP integration for Claude Code and Codex</li><li>Pull request impact reviews from the CLI and GitHub Actions</li><li>Changed-line coverage linked to a tested revision</li><li>API change impact for known deployed consumer revisions</li></ul></td>
-  <td data-label="Package tests"><strong class="test-result">3 of 3 platforms passed</strong>
-    <details><summary>Checks and evidence</summary>
-      <ul class="platform-results"><li>macOS Apple Silicon <span>· 6 checks passed</span></li><li>Linux x86-64 <span>· 6 checks passed</span></li><li>Linux ARM64 <span>· 6 checks passed</span></li></ul>
-      <p>Checked on each platform</p><ul><li>Signed installer check</li><li>CLI version</li><li>Language workers and PDF renderer available</li><li>Indexed symbol and source line</li><li>pip installation, dependency check and caller at its source line</li><li>PR review across two commits</li></ul>
-      <p class="evidence-links"><a href="https://github.com/daemonctl/codewizh/releases/download/v2.2.2/qualification.json">Verification report (JSON)</a> · <a href="https://github.com/daemonctl/codewizh/tree/182e52e2788c13a0e3bdf413024ca61085407394">Tested source 182e52e</a></p>
-    </details>
-  </td>
-</tr>
-<!-- /release-row -->
 <!-- release-row v2.1.1 22a781c68509263c7acec11cf95e32a9a869c498 -->
 <tr>
   <th scope="row"><a class="catalog-version" href="https://github.com/daemonctl/codewizh/releases/tag/v2.1.1">v2.1.1</a><small>Stable · 2026-11-30</small></th>
@@ -1299,9 +1273,21 @@ codewizh --repo "$demo" index &amp;&amp;
         }
         const requested = new URLSearchParams(window.location.search).get("version");
         const published = Array.from(installVersion.options, option => option.value);
+        if (requested && !published.includes(requested)) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete("version");
+          window.history.replaceState(null, "", url);
+        }
         selectRelease(published.includes(requested) ? requested : "latest");
         for (const picker of [installVersion, downloadVersion, guideVersion]) {
-          picker.addEventListener("change", () => selectRelease(picker.value));
+          picker.addEventListener("change", () => {
+            selectRelease(picker.value);
+            const url = new URL(window.location.href);
+            if (picker.value === "latest") url.searchParams.delete("version");
+            else url.searchParams.set("version", picker.value);
+            window.history.replaceState(null, "", url);
+            window.CodeWizhSite?.updateLinks();
+          });
           picker.closest("label").hidden = false;
         }
       }
@@ -1399,7 +1385,7 @@ codewizh --repo "$demo" index &amp;&amp;
           other.setAttribute("aria-pressed", String(other === button));
         [command.textContent, output.textContent] =
           examples[button.dataset.key];
-        copy.textContent = "Copy";
+        copy.textContent = window.CodeWizhSite?.text("Copy") || "Copy";
       });
     </script>
   </body>
