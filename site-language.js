@@ -2,6 +2,10 @@
   "use strict";
   // English copy is the fallback for new release entries until a translation is available.
   const messages = {
+    "Locate the index": "İndeks dosyasını bulun",
+    "Read index_path for the full SQLite path. The project folder .codewizh contains a short guide.": "SQLite dosyasının tam yolunu index_path alanında görebilirsiniz. Projedeki .codewizh klasöründe kısa bir açıklama bulunur.",
+    "Project folder and exact SQLite path from index or status": "Projede .codewizh klasörü ve index veya status çıktısında SQLite dosyasının tam yolu",
+    "Project folder and private SQLite path verified": "Proje klasörü ve kullanıcıya özel SQLite dosyasının yolu doğrulandı",
     "Copy {0}": "Kopyala · {0}",
     "Copied {0}.": "Kopyalandı · {0}.",
     "{0} help": "{0} komutu için yardım",
