@@ -5,12 +5,13 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
-import stat
 from contextlib import closing, contextmanager, nullcontext
 from pathlib import Path
 from urllib.parse import quote
 
 from .identity import digest, fingerprint
+from .project_root import project_source, user_state
+from .project_store import ProjectIndex, check_database, check_state_file, state_directory
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS metadata(key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -30,85 +31,53 @@ CREATE TABLE IF NOT EXISTS changes(id TEXT,file TEXT,name TEXT,kind TEXT,change 
 """
 
 
-def _isolated_js_update(previous, current, file):
-    """Incoming edges remain valid if every target ID is stable and other units agree."""
-    before = {u["file"]: u for u in previous}
-    for unit in current:
-        old = before[unit["file"]]
-        if unit["file"] != file:
-            if old != unit:
-                return False
-            continue
-        if any(u["routes"] or u.get("test_requests") for u in (old, unit)):
-            return False
-
-        def identities(u):
-            return [(s["qualified"], s["kind"], s["signature"]) for s in u["symbols"]]
-
-        if identities(old) != identities(unit):
-            return False
-    return True
-
-
-def check_state_file(path):
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-        raise ValueError(f"Unexpected state file type: {path.name}")
-
-
-def check_database(path):
-    for suffix in ("", "-journal", "-wal", "-shm"):
-        check_state_file(path.with_name(path.name + suffix))
-
-
-def state_directory(path, *, private=False, create=False):
-    if create:
-        path.mkdir(parents=True, exist_ok=True, mode=0o700)
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return
-    if not stat.S_ISDIR(info.st_mode):
-        raise ValueError(f"Unexpected state directory type: {path.name}")
-    if private and (info.st_uid != os.getuid() or info.st_mode & 0o077):
-        raise ValueError(f"State directory must be owned by you and have mode 0700: {path}")
-
-
 class Graph:
     def __init__(self, source=".", *, store=None, scope="local"):
-        self.source = Path(source).resolve()
         if not isinstance(scope, str) or not scope or len(scope) > 256:
             raise ValueError("Scope must contain 1–256 characters")
         self.scope = scope
+        self.source = project_source(source, scope)
         base = self.source if self.source.is_dir() else self.source.parent
         self.legacy_store = base / ".codewizh"
         requested = Path(os.path.abspath(store)) if store else None
-        state = Path(os.environ.get("XDG_STATE_HOME", ""))
-        if not state.is_absolute():
-            state = Path.home() / ".local/state"
-        private = state.resolve() / "codewizh"
+        private = user_state()
         self.user_store = requested in (None, self.legacy_store, private)
         self.store = private if self.user_store else requested.parent.resolve() / requested.name
         if self.store.is_symlink():
             raise ValueError("The index store must be an operator-owned directory")
-        self.db = self.store / (fingerprint([str(self.source), scope]) + ".sqlite3")
+        self.control_db = self.store / (fingerprint([str(self.source), scope]) + ".sqlite3")
+        self.db = self.control_db
+        self.project = None
+        self.storage_warning = None
+        if self.user_store and self.source.is_dir():
+            self.project = ProjectIndex(self.source, self.control_db, scope)
+            self.check_store()
+            if self.project.selected():
+                self.db = self.project.path
 
     def check_store(self, *, create=False):
         state_directory(self.store, private=self.user_store, create=create)
-        check_database(self.db)
-        check_database(self.db.with_suffix(".java-cache"))
+        check_database(self.control_db if self.project else self.db)
+        if self.project:
+            check_state_file(self.project.receipt)
+            check_state_file(self.project.lock)
+            check_state_file(self.project.external)
+        check_database(self.control_db.with_suffix(".java-cache"))
         for suffix in (".setup.lock", ".watch.lock", ".setup.json"):
-            check_state_file(self.db.with_suffix(suffix))
+            check_state_file(self.control_db.with_suffix(suffix))
 
     @contextmanager
     def reader(self):
         self.check_store()
-        if not self.db.exists():
-            raise ValueError("No index. Run codewizh index first.")
-        conn = sqlite3.connect("file:" + quote(str(self.db)) + "?mode=ro", uri=True, timeout=3)
+        if self.project and self.project.selected():
+            self.db = self.project.path
+            conn = self.project.connect()
+        else:
+            if self.project:
+                self.db = self.control_db
+            if not self.db.exists():
+                raise ValueError("No index. Run codewizh index first.")
+            conn = sqlite3.connect("file:" + quote(str(self.db)) + "?mode=ro", uri=True, timeout=3)
         with closing(conn):
             conn.row_factory = sqlite3.Row
             conn.execute("PRAGMA trusted_schema=OFF")
@@ -117,19 +86,58 @@ class Graph:
                 raise ValueError("No completed index generation")
             yield conn
 
-    def index(self, *, ref=None, workers=1, full=False):
+    @staticmethod
+    def _matches(meta, snapshot):
+        from .languages import PARSER_VERSION
+
+        return (meta.get("snapshot"), meta.get("origin"), meta.get("revision"), meta.get("parser")) == (
+            snapshot.identity, snapshot.origin, snapshot.revision or "", PARSER_VERSION
+        )
+
+    def index(self, *, ref=None, workers=1, full=False, project=None):
+        from .sources import read_snapshot
+
+        if workers not in (1, 2):
+            raise ValueError("workers must be 1 or 2")
+        self.check_store(create=True)
+        self.storage_warning = None
+        if self.project and ref is None and project is not False:
+            with self.project.writer():
+                if project or self.project.selected():
+                    try:
+                        self.project.prepare()
+                    except OSError as err:
+                        self.storage_warning = str(err)
+                    else:
+                        snapshot = read_snapshot(self.source)
+                        if self.project.managed() and not full:
+                            with closing(self.project.connect()) as db:
+                                db.execute("PRAGMA trusted_schema=OFF")
+                                meta = dict(db.execute("SELECT key,value FROM metadata"))
+                                if self._matches(meta, snapshot):
+                                    self.project.external.unlink(missing_ok=True)
+                                    self.db = self.project.path
+                                    return self._summary(db, meta, 0, len(snapshot.manifest))
+                        with self.project.generation() as stage:
+                            result = self._index(stage, snapshot, workers, full, project=True)
+                        self.db = self.project.path
+                        return result
+        self.db = self.control_db
+        result = self._index(self.db, None, workers, full, ref=ref)
+        if self.project and self.project.receipt.exists():
+            self.project.external.touch(mode=0o600)
+        return result
+
+    def _index(self, path, snapshot, workers, full, *, project=False, ref=None):
         from concurrent.futures import ThreadPoolExecutor
 
         from . import languages, python_lang
         from .model import VERSION, link
         from .sources import read_snapshot
 
-        if workers not in (1, 2):
-            raise ValueError("workers must be 1 or 2")
-        self.check_store(create=True)
-        with closing(sqlite3.connect(self.db, timeout=3, isolation_level=None)) as db:
+        with closing(sqlite3.connect(path, timeout=3, isolation_level=None)) as db:
             db.execute("PRAGMA trusted_schema=OFF")
-            db.execute("PRAGMA journal_mode=WAL")
+            db.execute("PRAGMA journal_mode=DELETE" if project else "PRAGMA journal_mode=WAL")
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version not in (0, 1, 2, 3):
@@ -146,20 +154,10 @@ class Graph:
             if version < 3:
                 db.execute("CREATE TABLE declaration_lines(id TEXT PRIMARY KEY, line INTEGER)")
                 db.execute("PRAGMA user_version=3")
-            snapshot = read_snapshot(self.source, ref)
+            if snapshot is None:
+                snapshot = read_snapshot(self.source, ref)
             meta = dict(db.execute("SELECT key,value FROM metadata"))
-            same_source = (
-                meta.get("snapshot"),
-                meta.get("origin"),
-                meta.get("revision"),
-                meta.get("parser"),
-            ) == (
-                snapshot.identity,
-                snapshot.origin,
-                snapshot.revision or "",
-                languages.PARSER_VERSION,
-            )
-            if same_source and not full:
+            if self._matches(meta, snapshot) and not full:
                 return self._summary(db, meta, 0, len(snapshot.manifest))
             saved = {} if full else dict(db.execute("SELECT grp,digest FROM cache"))
             units, pending, active = [], [], set()
@@ -189,11 +187,7 @@ class Graph:
                     pending.append((group, family, files, key))
 
             update_file = None
-            old_files = (
-                dict(db.execute("SELECT path,digest FROM files"))
-                if saved.keys() & {"java", "js"}
-                else {}
-            )
+            old_files = dict(db.execute("SELECT path,digest FROM files")) if "java" in saved else {}
             changed_files = set(old_files) ^ set(snapshot.manifest)
             changed_files.update(
                 f
@@ -201,44 +195,14 @@ class Graph:
                 if old_files[f] != snapshot.manifest[f]
             )
 
-            previous_js = []
-            js_changes = sorted(
-                f
-                for f in changed_files
-                if languages.language(f) == "js"
-                or Path(f).name in ("package.json", "tsconfig.json", "jsconfig.json")
-            )
-            if (
-                "js" in saved
-                and meta.get("parser") == languages.PARSER_VERSION
-                and any(group == "js" for group, *_ in pending)
-                and js_changes
-                and all(
-                    f.endswith((".tsx", ".jsx", ".js", ".cjs", ".mjs")) and f in old_files and f in snapshot.manifest
-                    for f in js_changes
-                )
-            ):
-                cached = json.loads(
-                    db.execute("SELECT facts FROM cache WHERE grp='js'").fetchone()[0]
-                )
-                if all("js_context" in u for u in cached):
-                    previous_js = cached
-
             def run(item):
-                if item[1] == "js":
-                    return languages.parse_group(
-                        "js",
-                        item[2],
-                        snapshot.contents,
-                        js_cache=(previous_js, js_changes),
-                    )
                 if item[1] == "java":
                     return languages.parse_group(
                         "java",
                         item[2],
                         snapshot.contents,
                         java_cache={
-                            "path": str(self.db.with_suffix(".java-cache")),
+                            "path": str(self.control_db.with_suffix(".java-cache")),
                             "version": languages.PARSER_VERSION,
                             "full": full,
                             "previous": saved.get(item[0]),
@@ -246,11 +210,7 @@ class Graph:
                             "changed": sorted(changed_files),
                         },
                     )
-                return (
-                    languages.parse_group(item[1], item[2], snapshot.contents),
-                    0,
-                    False,
-                )
+                return languages.parse_group(item[1], item[2], snapshot.contents), 0, False
 
             executor = (
                 ThreadPoolExecutor(max_workers=workers)
@@ -262,13 +222,6 @@ class Graph:
                 for (group, family, files, key), (result, reused_files, partial) in zip(
                     pending, parsed_groups, strict=True
                 ):
-                    if (
-                        family == "js"
-                        and previous_js
-                        and len(changed_files) == 1
-                        and _isolated_js_update(previous_js, result, js_changes[0])
-                    ):
-                        update_file = js_changes[0]
                     if family == "java":
                         db.execute(
                             "CREATE TABLE IF NOT EXISTS java_units(path TEXT PRIMARY KEY, facts TEXT)"
@@ -317,11 +270,7 @@ class Graph:
                     reused += reused_files
                     db.execute(
                         "INSERT OR REPLACE INTO cache VALUES(?,?,?)",
-                        (
-                            group,
-                            key,
-                            "by_file" if family == "java" else json.dumps(result),
-                        ),
+                        (group, key, "by_file" if family == "java" else json.dumps(result)),
                     )
                     units.extend(result)
             for (grp,) in db.execute("SELECT grp FROM cache").fetchall():
@@ -330,10 +279,8 @@ class Graph:
             if "java" not in active:
                 if "java" in saved or full:
                     db.execute("DROP TABLE IF EXISTS java_units")
-                self.db.with_suffix(".java-cache").unlink(missing_ok=True)
-            if update_file:
-                units = [u for u in units if u["file"] == update_file]
-            if "kotlin" in active and "java" in active and not update_file:
+                self.control_db.with_suffix(".java-cache").unlink(missing_ok=True)
+            if "kotlin" in active and "java" in active:
                 languages.compiled.link_jvm(units)
             python_lang.expand_routes([u for u in units if u["file"].endswith(".py")])
             external = (
@@ -416,7 +363,7 @@ class Graph:
             )
             db.executemany(
                 "INSERT INTO declaration_lines VALUES(?,?)",
-                ((n["id"], n.get("span_start", n["name_line"])) for n in nodes if "name_line" in n),
+                ((n["id"], n["name_line"]) for n in nodes if "name_line" in n),
             )
             db.executemany("INSERT INTO edges VALUES(?,?,?,?,?,?,?,?,?)", edges)
             db.executemany("INSERT INTO diagnostics VALUES(:file,:line,:reason)", diagnostics)

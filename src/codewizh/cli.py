@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from pathlib import Path
@@ -9,6 +10,23 @@ from .graph import Graph
 from .query import OPERATIONS
 
 
+def default_repo(store, scope):
+    """Reuse the nearest existing index without crossing into a parent Git checkout."""
+    current = Graph(".", store=store, scope=scope)
+    candidate = current
+    for directory in (current.source, *current.source.parents):
+        if directory != current.source:
+            if directory == Path.home() or directory.parent == directory:
+                break
+            candidate = Graph(directory, store=store, scope=scope)
+        if candidate.db.is_file():
+            candidate.check_store()
+            return directory
+        if os.path.lexists(directory / ".git"):
+            break
+    return current.source
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(
         prog="codewizh", description="Query source-level evidence in a local codebase."
@@ -16,7 +34,7 @@ def main(argv=None):
     p.add_argument("--version", action="version", version=__version__)
     source = p.add_mutually_exclusive_group()
     source.add_argument("--workspace", help="customer-local workspace TOML manifest")
-    source.add_argument("--repo", default=".", help="worktree, Git repository or ZIP archive")
+    source.add_argument("--repo", help="exact worktree, Git repository or ZIP archive (default: nearest indexed project)")
     p.add_argument("--allow-service-root", action="append", default=[], metavar="DIR",
                    help="allow a workspace to index services under this additional directory")
     p.add_argument("--store", help="directory for isolated SQLite databases")
@@ -31,9 +49,7 @@ def main(argv=None):
     pub = command("publish")
     for key in ("tenant", "project", "directory"):
         pub.add_argument("--" + key, required=True)
-    command("doctor").add_argument(
-        "--agents", action="store_true", help="probe project MCP and client visibility"
-    )
+    command("doctor")
     setup = command("setup")
     setup.add_argument("--agents", help="comma-separated project clients: claude,codex")
     setup.add_argument("--updates", choices=("session", "background", "manual"))
@@ -48,6 +64,8 @@ def main(argv=None):
     index.add_argument("--ref")
     index.add_argument("--workers", type=int, choices=(1, 2), default=1)
     index.add_argument("--full", action="store_true")
+    index.add_argument("--no-project-marker", "--user-store", action="store_true",
+                       help="use the private index for this run and skip project storage")
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--depth", type=int, default=5)
     common.add_argument("--limit", type=int, default=50)
@@ -75,26 +93,7 @@ def main(argv=None):
         if action not in ("status", "changes"):
             q.add_argument("--line", type=int, help="declaration start line in --file (one-based)")
     command("mcp")
-    deployment = command("deployment").add_subparsers(dest="deployment_op", required=True)
-    record = deployment.add_parser("record")
-    record.add_argument("--inventory", type=Path, required=True)
-    record.add_argument("--environment", required=True)
-    record.add_argument("--service", required=True)
-    record.add_argument("--sequence", required=True, type=int)
-    record.add_argument("--deployment-id", required=True)
-    record.add_argument("--status", choices=("pending", "success", "failed"), required=True)
-    record.add_argument("--commit")
     review = command("review")
-    review.add_argument(
-        "--register",
-        action="store_true",
-        help="make this frozen report available to project agents",
-    )
-    import_report = command("review-import")
-    import_report.add_argument(
-        "report", type=Path, help="frozen JSON report from the trusted CI run"
-    )
-    review.add_argument("--inventory-ref", help="full commit of the customer inventory repository")
     review.add_argument("--base", required=True, help="base Git revision")
     review.add_argument("--head", required=True, help="head Git revision")
     review.add_argument("--rules", type=Path, help="trusted architecture policy TOML")
@@ -120,18 +119,6 @@ def main(argv=None):
     review.add_argument("--flows", type=Path, help="project flows response")
     review.add_argument("--contract", help="OpenAPI JSON path at both revisions")
     review.add_argument("--services", type=Path, help="local consumer workspace manifest")
-    review.add_argument(
-        "--deployments",
-        type=Path,
-        help="local deployment manifest with installed commits per environment",
-    )
-    review.add_argument(
-        "--require-environment",
-        action="append",
-        default=[],
-        metavar="NAME",
-        help="exit 1 for an incompatible or unverified named environment (repeatable)",
-    )
     review.add_argument("--producer", help="name of the reviewed service in the manifest")
     review.add_argument("--output", type=Path, help="write frozen review JSON")
     review.add_argument("--html", type=Path, help="write offline HTML")
@@ -162,32 +149,8 @@ def main(argv=None):
     if args.allow_service_root and not (args.workspace or (args.command == "review" and args.services)):
         p.error("--allow-service-root requires --workspace or review --services")
     try:
-        if args.command == "review-import":
-            from .agent_evidence import REPORT_MAX, register
-
-            if args.workspace:
-                raise ValueError("Register the report for its Git --repo")
-            with args.report.open("rb") as stream:
-                receipt = register(
-                    Graph(args.repo, store=args.store, scope=args.scope),
-                    stream.read(REPORT_MAX + 1),
-                )
-            print(json.dumps(receipt))
-            return 0
-        if args.command == "deployment":
-            from .deployment_record import record
-
-            result = record(
-                args.inventory,
-                args.environment,
-                args.service,
-                args.sequence,
-                args.deployment_id,
-                args.status,
-                args.commit,
-            )
-            print(json.dumps(result))
-            return 0
+        if args.repo is None:
+            args.repo = "." if args.workspace or args.command == "report" else default_repo(args.store, args.scope)
         if args.command in ("ci-receipt", "coverage-receipt", "review"):
             import tempfile
 
@@ -201,8 +164,6 @@ def main(argv=None):
             if args.command == "review":
                 from .review_progress import local_cache
 
-                if args.require_environment and not args.deployments:
-                    raise ValueError("--require-environment requires --deployments")
                 checkpoint = args.checkpoint
                 if checkpoint is None and not args.ephemeral:
                     checkpoint = local_cache()
@@ -217,22 +178,11 @@ def main(argv=None):
                     services=args.services,
                     allow_roots=args.allow_service_root,
                     producer=args.producer,
-                    deployments=args.deployments,
-                    inventory_ref=args.inventory_ref,
                     scope=args.scope,
                     checkpoint=checkpoint,
                     budget=args.budget,
                     route=args.route,
                     coverage=args.coverage,
-                )
-                env_states = {
-                    r["name"]: r["status"]
-                    for r in (result["contract"] or {}).get("environments", [])
-                }
-                if missing := set(args.require_environment) - env_states.keys():
-                    raise ValueError("Unknown required environment: " + ", ".join(sorted(missing)))
-                blocked = any(
-                    env_states[n] != "no_break_observed" for n in args.require_environment
                 )
                 result["progress"]["storage"] = (
                     "local_checkpoint" if checkpoint is not None else "temporary"
@@ -249,6 +199,7 @@ def main(argv=None):
                     python_json=args.python_json,
                     jacoco=args.jacoco,
                     source_root=args.source_root,
+                    scope=args.scope,
                 )
             else:
                 with tempfile.TemporaryDirectory(prefix="codewizh-ci-") as temp:
@@ -256,20 +207,14 @@ def main(argv=None):
                         Graph(args.repo, store=temp, scope=args.scope), args.junit, args.commit
                     )
             encoded = json.dumps(result, ensure_ascii=False, indent=2)
-            if args.command == "review" and args.register:
-                from .agent_evidence import register
-
-                registration = register(
-                    Graph(args.repo, store=args.store, scope=args.scope), (encoded + "\n").encode()
-                )
-                print("CodeWizh review ID " + registration["review_id"], file=sys.stderr)
             if args.output:
                 write_atomic(args.output, lambda f: f.write_text(encoded + "\n", encoding="utf-8"))
             if not args.output or args.json:
                 print(encoded)
             return int(
                 args.command == "review"
-                and (blocked or (args.fail_on_new and bool(result["architecture"]["new"])))
+                and args.fail_on_new
+                and bool(result["architecture"]["new"])
             )
         if args.command == "report":
             from .report import render
@@ -306,12 +251,6 @@ def main(argv=None):
                 "setup": health(Graph(args.repo, store=args.store, scope=args.scope)),
                 "pdf": bool(importlib.util.find_spec("reportlab")),
             }
-            if args.agents:
-                from .agent_setup import diagnose
-
-                result["agent_diagnostics"] = diagnose(
-                    Graph(args.repo, store=args.store, scope=args.scope)
-                )
         else:
             if args.workspace:
                 from .workspace import Workspace
@@ -369,7 +308,21 @@ def main(argv=None):
                     raise ValueError("publish requires --workspace")
                 result = graph.publish(args.directory, args.tenant, args.project)
             elif args.command == "index":
-                result = graph.index(ref=args.ref, workers=args.workers, full=args.full)
+                options = dict(ref=args.ref, workers=args.workers, full=args.full)
+                if not args.workspace:
+                    # Existing agent registrations may explicitly name the private control store.
+                    if args.no_project_marker:
+                        options["project"] = False
+                    elif not args.store:
+                        options["project"] = True
+                result = graph.index(**options)
+                result["index_path"] = str(graph.db)
+                if not args.workspace and graph.project:
+                    if graph.db == graph.project.path:
+                        result["project_directory"] = str(graph.project.folder)
+                    elif graph.storage_warning:
+                        print(f"Index saved at {graph.db}. Could not use .codewizh: {graph.storage_warning}",
+                              file=sys.stderr)
             else:
                 result = graph.query(
                     args.command,
@@ -386,6 +339,8 @@ def main(argv=None):
                     limit=args.limit,
                     check=args.check,
                 )
+                if args.command == "status":
+                    result["index_path"] = str(graph.db)
                 if args.output:
                     from .report import render
 

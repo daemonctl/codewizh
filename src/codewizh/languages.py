@@ -10,7 +10,7 @@ from .identity import digest, fingerprint
 from .model import reference, symbol, unit
 from .sources import language
 
-PARSER_VERSION = "2026.11.27.1"
+PARSER_VERSION = "2026.11.30.1"
 
 
 def native_dir():
@@ -89,7 +89,6 @@ def groups(snapshot):
 # Only complete trailing lines of ordinary prose are reusable. Compiler directives,
 # delimiters, comments inside declarations and configuration bytes stay in the key.
 PLAIN_COMMENT = re.compile(rb"//[ \t]+[ A-Za-z0-9_.,-]*")
-JS_PROSE_COMMENT = re.compile(rb"//[ \t]+[ A-Za-z0-9_.,:;!?()'\x22-]*")
 
 
 def cache_key(snapshot, files, family, *, exact=False):
@@ -99,11 +98,10 @@ def cache_key(snapshot, files, family, *, exact=False):
         if not exact and family in ("js", "java", "go") and language(name) == family:
             raw = snapshot.contents[name]
             end = len(raw)
-            comment = JS_PROSE_COMMENT if family == "js" else PLAIN_COMMENT
             while end:
                 start = raw.rfind(b"\n", 0, end) + 1
                 line = raw[start:end].strip(b" \t\r")
-                if line and not comment.fullmatch(line):
+                if line and not PLAIN_COMMENT.fullmatch(line):
                     break
                 end = max(0, start - 1)
             content = digest(raw[:end])
@@ -122,15 +120,7 @@ def normalize(m):
         q = item.get("qualified_name", n)
         sig = ",".join(item.get("parameter_types", ()))
         u["symbols"].append(
-            symbol(
-                q,
-                n,
-                item["kind"],
-                item["line"],
-                item.get("end", item["line"]),
-                sig,
-                test,
-            )
+            symbol(q, n, item["kind"], item["line"], item.get("end", item["line"]), sig, test)
         )
         if item.get("is_static") and file.endswith(".java"):
             u["symbols"][-1].update(jvm_static=True, jvm_arity=len(item.get("parameter_types", ())))
@@ -190,7 +180,7 @@ def normalize(m):
     return u
 
 
-def parse_group(family, files, contents, *, typed=False, java_cache=None, js_cache=None):
+def parse_group(family, files, contents, *, typed=False, java_cache=None):
     if family == "python":
         return [python_lang.parse(files[0], contents[files[0]])]
     workers = available()
@@ -241,10 +231,6 @@ def parse_group(family, files, contents, *, typed=False, java_cache=None, js_cac
         request["bodies"] = project(contents)
     if java_cache:
         request["cache"] = java_cache
-    if js_cache and js_cache[0]:
-        previous, changed = js_cache
-        request["previous"] = {u["file"]: u["js_context"] for u in previous}
-        request["changed"] = changed
     encoded = json.dumps(request, ensure_ascii=False).encode()
     if family == "go" and len(encoded) >= 24 * 1024 * 1024:
         raise ValueError("Go worker input exceeds 24 MiB")
@@ -273,21 +259,7 @@ def parse_group(family, files, contents, *, typed=False, java_cache=None, js_cac
             rows["partial"],
         )
     if plain_js and isinstance(rows, dict) and rows.get("fallback"):
-        return parse_group(family, files, contents, typed=True, js_cache=js_cache)
+        return parse_group(family, files, contents, typed=True)
     if family == "js":
-        if isinstance(rows, dict):
-            if rows.get("retry_full"):
-                return parse_group(family, files, contents, typed=True, js_cache=([], []))
-            units = rows["units"]
-            if rows["partial"]:
-                combined = {u["file"]: u for u in js_cache[0]}
-                combined.update((u["file"], u) for u in units)
-                return (
-                    [combined[f] for f in sorted(combined)],
-                    len(files) - rows["parsed"],
-                    False,
-                )
-        else:
-            units = rows
-        return (units, 0, False) if js_cache is not None else units
+        return rows
     return [normalize(m) for m in rows if m.get("path") in contents]

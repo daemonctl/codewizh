@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "codewizh"
-version = "2.3.1"
+version = "2.1.5"
 description = "Offline, evidence-based source graph and change impact analysis"
 readme = "README.md"
 license = "MIT"
@@ -23,9 +23,6 @@ codewizh = "codewizh.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-codewizh = ["skills/*/SKILL.md"]
 
 [project.urls]
 Homepage = "https://github.com/daemonctl/codewizh"

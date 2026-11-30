@@ -6,7 +6,6 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 
 from . import __version__
-from .agent_evidence import EvidenceSession, review_brief, wire
 from .query import OPERATIONS
 
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
@@ -55,43 +54,6 @@ EXPLORE = {
     },
     "annotations": TOOLS["annotations"],
 }
-
-EXPLORE["inputSchema"]["properties"]["detail"] = {"type": "string", "enum": ["full", "brief"]}
-
-
-def agent_tool(name, description, properties, required):
-    return {
-        "name": name,
-        "description": description,
-        "annotations": TOOLS["annotations"],
-        "inputSchema": {
-            "type": "object",
-            "properties": properties,
-            "required": required,
-            "additionalProperties": False,
-        },
-    }
-
-
-REVIEW = agent_tool(
-    "codewizh_review",
-    "Read the registered PR report for two exact revisions.",
-    {
-        k: {"type": "string", "maxLength": n}
-        for k, n in (("base", 40), ("head", 40), ("review_id", 64))
-    },
-    ["base", "head"],
-)
-EVIDENCE = agent_tool(
-    "codewizh_evidence",
-    "Expand a specific graph or frozen PR evidence ID.",
-    {
-        "evidence_id": {"type": "string", "maxLength": 256},
-        "offset": {"type": "integer", "minimum": 0, "maximum": 67000000},
-    },
-    ["evidence_id"],
-)
-SPECS = {tool["name"]: tool for tool in (TOOLS, EXPLORE, REVIEW, EVIDENCE)}
 
 
 def explore(graph, term, *, target=None, file=None, line=None, cross_service=False, _cancel=None):
@@ -151,11 +113,8 @@ def serve(graph, stdin=None, stdout=None):
     out = stdout or sys.stdout
     mutex = threading.RLock()
     jobs = {}
-    evidence = EvidenceSession(graph)
     ready = False
     initialized = False
-    client_name = ""
-    observed_call = False
 
     def reply(id, result=None, error=None):
         msg = {"jsonrpc": "2.0", "id": id}
@@ -168,9 +127,8 @@ def serve(graph, stdin=None, stdout=None):
             out.flush()
 
     def execute(id, name, args, cancel):
-        nonlocal observed_call
         try:
-            spec = SPECS[name]
+            spec = EXPLORE if name == EXPLORE["name"] else TOOLS
             schema = spec["inputSchema"]
             if (
                 set(args) - schema["properties"].keys()
@@ -189,29 +147,13 @@ def serve(graph, stdin=None, stdout=None):
                     raise ValueError("Invalid " + key)
                 if prop["type"] == "boolean" and type(value) is not bool:
                     raise ValueError("Invalid " + key)
-                if "enum" in prop and value not in prop["enum"]:
-                    raise ValueError("Invalid " + key)
-            if spec is EXPLORE:
-                detail = args.pop("detail", "full")
-                result = bounded(explore(graph, **args, _cancel=cancel))
-                if detail == "brief":
-                    result = wire(evidence.brief(json.loads(result)))
-            elif spec is REVIEW:
-                result = wire(review_brief(graph, **args))
-            elif spec is EVIDENCE:
-                result = wire(evidence.expand(**args))
-            else:
-                result = bounded(graph.query(**args, _cancel=cancel))
+            result = bounded(
+                explore(graph, **args, _cancel=cancel)
+                if spec is EXPLORE
+                else graph.query(**args, _cancel=cancel)
+            )
             with mutex:
                 if not cancel.is_set():
-                    if not observed_call:
-                        from .agent_setup import observed
-
-                        try:
-                            observed(graph, client_name, name)
-                        except (OSError, ValueError):
-                            pass
-                        observed_call = True
                     reply(id, {"content": [{"type": "text", "text": result}], "isError": False})
         except (ValueError, OSError, RuntimeError) as err:
             with mutex:
@@ -262,8 +204,6 @@ def serve(graph, stdin=None, stdout=None):
                             event.set()
                 continue
             if method == "initialize":
-                info = params.get("clientInfo", {})
-                client_name = str(info.get("name", ""))[:80] if isinstance(info, dict) else ""
                 ver = params.get("protocolVersion")
                 initialized = True
                 reply(
@@ -279,12 +219,10 @@ def serve(graph, stdin=None, stdout=None):
             elif not ready:
                 reply(id, error=(-32002, "Session not initialized"))
             elif method == "tools/list":
-                reply(id, {"tools": list(SPECS.values())})
+                reply(id, {"tools": [TOOLS, EXPLORE]})
             elif method == "tools/call":
-                if (
-                    not isinstance(params.get("name"), str)
-                    or params["name"] not in SPECS
-                    or not isinstance(params.get("arguments"), dict)
+                if params.get("name") not in (TOOLS["name"], EXPLORE["name"]) or not isinstance(
+                    params.get("arguments"), dict
                 ):
                     reply(id, error=(-32602, "Unknown tool or invalid arguments"))
                     continue
