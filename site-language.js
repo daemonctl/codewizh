@@ -306,7 +306,12 @@
       const url = new URL(location.href);
       url.searchParams.set("lang", link.hreflang);
       const task = document.getElementById("guide-task")?.value;
-      if (task && url.hash === "#commands") url.searchParams.set("task", task);
+      if (task && (task !== "start" || url.hash === "#commands")) {
+        url.searchParams.set("task", task);
+        if (!url.hash) url.hash = "commands";
+      } else if (task) {
+        url.searchParams.delete("task");
+      }
       link.href = url.href;
       if (link.hreflang === lang) link.setAttribute("aria-current","true");
       else link.removeAttribute("aria-current");
