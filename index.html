@@ -760,8 +760,8 @@
         <div>
           <div class="release-kicker">
             <span class="release-label">Recommended release</span>
-            <a class="version" href="https://github.com/daemonctl/codewizh/releases/tag/v2.1.4"
-              >CodeWizh v2.1.4</a>
+            <a class="version" href="https://github.com/daemonctl/codewizh/releases/tag/v2.1.5"
+              >CodeWizh v2.1.5</a>
           </div>
           <h1 id="title">
             <span>See where</span><span>your code <em>leads.</em></span>
@@ -950,12 +950,12 @@ store.go:3  Clean
                 <a
                   class="archive"
                   aria-label="Download macOS Apple Silicon archive"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.4/codewizh-2.1.4-macos-arm64.tar.gz"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.5/codewizh-2.1.5-macos-arm64.tar.gz"
                   >Download</a
                 ><a
                   class="hash"
                   aria-label="macOS Apple Silicon SHA-256 checksum"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.4/codewizh-2.1.4-macos-arm64.tar.gz.sha256"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.5/codewizh-2.1.5-macos-arm64.tar.gz.sha256"
                   >SHA-256</a
                 >
               </div>
@@ -966,12 +966,12 @@ store.go:3  Clean
                 <a
                   class="archive"
                   aria-label="Download Linux x86-64 archive"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.4/codewizh-2.1.4-linux-amd64.tar.gz"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.5/codewizh-2.1.5-linux-amd64.tar.gz"
                   >Download</a
                 ><a
                   class="hash"
                   aria-label="Linux x86-64 SHA-256 checksum"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.4/codewizh-2.1.4-linux-amd64.tar.gz.sha256"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.5/codewizh-2.1.5-linux-amd64.tar.gz.sha256"
                   >SHA-256</a
                 >
               </div>
@@ -980,12 +980,12 @@ store.go:3  Clean
                 <a
                   class="archive"
                   aria-label="Download Linux ARM64 archive"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.4/codewizh-2.1.4-linux-arm64.tar.gz"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.5/codewizh-2.1.5-linux-arm64.tar.gz"
                   >Download</a
                 ><a
                   class="hash"
                   aria-label="Linux ARM64 SHA-256 checksum"
-                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.4/codewizh-2.1.4-linux-arm64.tar.gz.sha256"
+                  href="https://github.com/daemonctl/codewizh/releases/download/v2.1.5/codewizh-2.1.5-linux-arm64.tar.gz.sha256"
                   >SHA-256</a
                 >
               </div>
@@ -1003,7 +1003,8 @@ store.go:3  Clean
           <label class="version-picker" hidden for="install-version">Install version
             <select id="install-version">
 <!-- install-versions:start -->
-<option value="latest" data-tag="v2.1.4" data-version="2.1.4">Recommended (v2.1.4)</option>
+<option value="latest" data-tag="v2.1.5" data-version="2.1.5">Recommended (v2.1.5)</option>
+<option value="v2.1.5" data-version="2.1.5">v2.1.5</option>
 <option value="v2.1.4" data-version="2.1.4">v2.1.4</option>
 <option value="v2.1.3" data-version="2.1.3">v2.1.3</option>
 <option value="v2.1.2" data-version="2.1.2">v2.1.2</option>
@@ -1033,27 +1034,27 @@ store.go:3  Clean
               <p class="note" id="brew-pinned" hidden>Homebrew installs the recommended version. Use the shell installer, pip or a manual download to install this exact version.</p>
             </details>
             <details><summary>pip · Python 3.12+</summary>
-              <pre tabindex="0" aria-label="pip installation command"><code id="pip-command">python -m pip install -r https://daemonctl.github.io/codewizh/install/v2.1.4.txt</code></pre>
-              <p class="note">Run in a Python virtual environment. pip selects the wheel for your platform, verifies its SHA-256 and installs PDF support. <a id="pip-manifest" href="./install/v2.1.4.txt">View the pinned wheels</a>.</p>
+              <pre tabindex="0" aria-label="pip installation command"><code id="pip-command">python -m pip install -r https://daemonctl.github.io/codewizh/install/v2.1.5.txt</code></pre>
+              <p class="note">Run in a Python virtual environment. pip selects the wheel for your platform, verifies its SHA-256 and installs PDF support. <a id="pip-manifest" href="./install/v2.1.5.txt">View the pinned wheels</a>.</p>
             </details>
             <details><summary>Manual archive installation</summary>
               <p class="note">Download the archive and its matching SHA-256 file. From that folder, run the commands for your system.</p>
             <details><summary>macOS · Apple Silicon</summary>
-              <pre tabindex="0" aria-label="macOS installation commands"><code>bundle=<span data-bundle="macos-arm64">codewizh-2.1.4-macos-arm64</span>
+              <pre tabindex="0" aria-label="macOS installation commands"><code>bundle=<span data-bundle="macos-arm64">codewizh-2.1.5-macos-arm64</span>
 shasum -a 256 -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
   export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
   codewizh --version</code></pre>
             </details>
             <details><summary>Linux · x86-64</summary>
-              <pre tabindex="0" aria-label="Linux x86-64 installation commands"><code>bundle=<span data-bundle="linux-amd64">codewizh-2.1.4-linux-amd64</span>
+              <pre tabindex="0" aria-label="Linux x86-64 installation commands"><code>bundle=<span data-bundle="linux-amd64">codewizh-2.1.5-linux-amd64</span>
 sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
   export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
   codewizh --version</code></pre>
             </details>
             <details><summary>Linux · ARM64</summary>
-              <pre tabindex="0" aria-label="Linux ARM64 installation commands"><code>bundle=<span data-bundle="linux-arm64">codewizh-2.1.4-linux-arm64</span>
+              <pre tabindex="0" aria-label="Linux ARM64 installation commands"><code>bundle=<span data-bundle="linux-arm64">codewizh-2.1.5-linux-arm64</span>
 sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
   tar -xzf "$bundle.tar.gz" &amp;&amp;
   export PATH="$PWD/$bundle/bin:$PATH" &amp;&amp;
@@ -1065,7 +1066,7 @@ sha256sum -c "$bundle.tar.gz.sha256" &amp;&amp;
             <details id="update-install"><summary>Update an existing installation</summary>
               <p class="note">For a shell install, rerun the shell command above with your original prefix and bin directory. Homebrew installs the recommended version. In a Python virtual environment, pip can upgrade to the version selected above.</p>
               <pre tabindex="0" aria-label="Update CodeWizh with Homebrew"><code>brew update &amp;&amp; brew upgrade daemonctl/codewizh/codewizh</code></pre>
-              <pre tabindex="0" aria-label="Upgrade the selected pip package"><code id="pip-upgrade-command">python -m pip install --upgrade -r https://daemonctl.github.io/codewizh/install/v2.1.4.txt</code></pre>
+              <pre tabindex="0" aria-label="Upgrade the selected pip package"><code id="pip-upgrade-command">python -m pip install --upgrade -r https://daemonctl.github.io/codewizh/install/v2.1.5.txt</code></pre>
               <p class="note">After upgrading, run <code>codewizh index</code> in your project. Run <code>codewizh setup</code> if you use Claude Code or Codex. In these releases, <code>codewizh uninstall</code> removes the current project’s agent registrations.</p>
             </details>
             <details id="index-location"><summary>Find your local index</summary>

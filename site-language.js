@@ -2,6 +2,11 @@
   "use strict";
   // English copy is the fallback for new release entries until a translation is available.
   const messages = {
+    "Reuse the project index from source subdirectories": "Kaynak alt klasörlerinden aynı proje indeksini kullanma",
+    "Relative Express imports link routes to handlers and related Supertest cases": "Göreli Express içe aktarımlarında rotayı işleyiciye ve ilgili Supertest testine bağlama",
+    "Source subdirectory reused the existing SQLite index": "Kaynak alt klasöründe mevcut SQLite indeksi kullanıldı",
+    "Express 5.1.0 handler and Supertest case matched their source lines": "Express 5.1.0 işleyicisi ve ilgili Supertest testi kaynak satırlarıyla eşleşti",
+    "exact worktree, Git repository or ZIP archive (default: nearest indexed project)": "çalışma dizini, Git deposu veya ZIP arşivi (varsayılan olarak en yakın indekslenmiş proje)",
     "Project commands work inside .codewizh and detect moved index directories": "Komutlar .codewizh içinden projeyi bulur ve taşınmış indeks klasörlerini algılar",
     "Project root selection and recovery after moving an index to Trash": "Proje kökünün seçimi ve indeks Çöp Sepeti’ne taşındıktan sonra kurtarma doğrulandı",
     "Open .codewizh/index.sqlite3 in your project. The index_path field shows the active SQLite file.": "Projenizdeki .codewizh/index.sqlite3 dosyasını açın. index_path alanı kullanılan SQLite dosyasını gösterir.",
