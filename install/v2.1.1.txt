@@ -1,0 +1,4 @@
+# CodeWizh 2.1.1 platform wheels from the verified GitHub release.
+codewizh[pdf] @ https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-py3-none-macosx_13_0_arm64.whl#sha256=50ae702fdcd4f47a8046374137bd9eaa8608a578b08725e6415712a9303924ee ; sys_platform != "linux"
+codewizh[pdf] @ https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-py3-none-manylinux_2_28_x86_64.whl#sha256=bd57b3c71f6154f8540a1079a865b38aa1cc47d87ee43e7a9c08ef2aa65d0c94 ; sys_platform == "linux" and platform_machine != "aarch64" and platform_machine != "arm64"
+codewizh[pdf] @ https://github.com/daemonctl/codewizh/releases/download/v2.1.1/codewizh-2.1.1-py3-none-manylinux_2_28_aarch64.whl#sha256=49b92152b959f74c623403891f9c1ec74d11f9a0adef7ee1383470bc8539b9cc ; sys_platform == "linux" and (platform_machine == "aarch64" or platform_machine == "arm64")
