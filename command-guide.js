@@ -1,6 +1,8 @@
 (() => {
   "use strict";
 
+  const t = source => window.CodeWizhSite?.text(source) ?? source;
+  const format = (pattern, value) => t(pattern).replace("{0}", value);
   const byId = (id) => document.getElementById(id);
   const status = byId("guide-status");
   const release = byId("guide-version");
@@ -14,20 +16,20 @@
   const icons = {start: ">_", trace: "ƒ", pr: "Δ", reports: "≡", agents: "◎", reference: "{ }"};
   const reference = {id: "reference", label: "Command reference", title: "Look up a command",
     intro: "Search by command or purpose. Copy a help command to see its arguments for this release."};
-  let activeTask = "start";
+  let activeTask = new URLSearchParams(location.search).get("task") || "start";
   let current;
   let revision = 0;
 
   function el(tag, text, className) {
     const node = document.createElement(tag);
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) node.textContent = t(text);
     if (className) node.className = className;
     return node;
   }
 
   function enableCopy(button, target, label) {
     button.type = "button";
-    button.setAttribute("aria-label", "Copy " + label);
+    button.setAttribute("aria-label", format("Copy {0}", t(label)));
     const initial = button.textContent.trim();
     let timer;
     button.addEventListener("click", async () => {
@@ -45,8 +47,8 @@
         try { copied = document.execCommand("copy"); } catch { /* Keep the text selected. */ }
         if (copied) selection.removeAllRanges();
       }
-      button.textContent = copied ? "Copied" : "Selected";
-      status.textContent = copied ? "Copied " + label + "." : "Text selected. Use your device’s Copy command.";
+      button.textContent = t(copied ? "Copied" : "Selected");
+      status.textContent = copied ? format("Copied {0}.", t(label)) : t("Text selected. Use your device’s Copy command.");
       timer = setTimeout(() => { button.textContent = initial; }, 2000);
     });
   }
@@ -72,7 +74,8 @@
   function snippet(step) {
     const box = el("div", undefined, "snippet" + (step.kind === "prompt" ? " is-prompt" : ""));
     const pre = el("pre");
-    const code = el("code", step.code);
+    const code = el("code");
+    code.textContent = step.kind === "prompt" ? t(step.code) : step.code;
     pre.append(code);
     box.append(pre, copyButton(code, step.kind === "prompt" ? "the agent prompt" : step.title));
     return box;
@@ -82,26 +85,27 @@
     const field = el("label", "Search commands", "guide-search");
     const search = el("input");
     search.type = "search";
-    search.placeholder = "e.g. callers, route, tests";
+    search.placeholder = t("e.g. callers, route, tests");
     field.append(search);
     const list = el("ul", undefined, "guide-reference");
     const count = el("p", undefined, "note");
     count.setAttribute("role", "status");
     function filter() {
-      const term = search.value.trim().toLowerCase();
+      const locale = document.documentElement.lang;
+      const term = search.value.trim().toLocaleLowerCase(locale);
       const matches = Object.entries(current.commands).filter(([name, description]) =>
-        (name + " " + description).toLowerCase().includes(term));
+        (name + " " + t(description)).toLocaleLowerCase(locale).includes(term));
       list.replaceChildren();
       for (const [name, description] of matches) {
         const item = el("li", undefined, "guide-ref-row");
         const row = el("div", undefined, "ref-top");
         const heading = el("h4"), code = el("code", "codewizh " + name + " --help");
         heading.append(code);
-        row.append(heading, copyButton(code, name + " help"));
+        row.append(heading, copyButton(code, format("{0} help", name)));
         item.append(row, el("p", description));
         list.append(item);
       }
-      count.textContent = matches.length ? matches.length + (matches.length === 1 ? " command" : " commands") : "No matching commands. Try a different word.";
+      count.textContent = matches.length ? format(matches.length === 1 ? "{0} command" : "{0} commands", matches.length) : t("No matching commands. Try a different word.");
     }
     search.addEventListener("input", filter);
     panel.append(field, count, list);
@@ -128,7 +132,8 @@
       }
       panel.append(list);
     }
-    if (announce) status.textContent = current.tag + ". " + task.title + ".";
+    if (announce) status.textContent = current.tag + ". " + t(task.title) + ".";
+    window.CodeWizhSite?.updateLinks();
   }
 
   function drawMenu() {
@@ -141,9 +146,9 @@
       button.setAttribute("aria-controls", "guide-panel");
       const icon = el("span", icons[task.id] || "·", "guide-icon");
       icon.setAttribute("aria-hidden", "true");
-      button.append(icon, document.createTextNode(task.label));
+      button.append(icon, document.createTextNode(t(task.label)));
       menu.append(button);
-      taskSelect.add(new Option(task.label, task.id));
+      taskSelect.add(new Option(t(task.label), task.id));
     }
   }
   menu.addEventListener("click", (event) => {
@@ -161,18 +166,18 @@
     const flags = Object.entries(guide.options).filter(([name]) => !(name in previous.options));
     const all = [...added, ...flags];
     const details = el("details", undefined, "guide-delta");
-    const summary = el("summary", "What changed in " + guide.tag + "?");
+    const summary = el("summary", format("What changed in {0}?", guide.tag));
     details.append(summary);
     if (all.length) {
       const list = el("ul");
       for (const [name, text] of all) {
         const row = el("li");
-        row.append(el("code", name), document.createTextNode(" — " + text));
+        row.append(el("code", name), document.createTextNode(" — " + t(text)));
         list.append(row);
       }
       details.append(list);
     } else {
-      details.append(el("p", "This release adds no new top-level commands or global options compared with " + previous.tag + "."));
+      details.append(el("p", format("This release adds no new top-level commands or global options compared with {0}.", previous.tag)));
     }
     changes.append(details);
     changes.hidden = false;
@@ -231,7 +236,7 @@
         if (ticket === revision) showChanges(guide, previous);
       }
     } catch {
-      if (ticket === revision) status.textContent = "The guide for " + tag + " could not load. The tagged README is available.";
+      if (ticket === revision) status.textContent = format("The guide for {0} could not load. The tagged README is available.", tag);
     }
   }
   release.addEventListener("releasechange", selectVersion);
