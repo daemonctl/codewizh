@@ -2,6 +2,8 @@
   "use strict";
   // English copy is the fallback for new release entries until a translation is available.
   const messages = {
+    "Project commands work inside .codewizh and detect moved index directories": "Komutlar .codewizh içinden projeyi bulur ve taşınmış indeks klasörlerini algılar",
+    "Project root selection and recovery after moving an index to Trash": "Proje kökünün seçimi ve indeks Çöp Sepeti’ne taşındıktan sonra kurtarma doğrulandı",
     "Open .codewizh/index.sqlite3 in your project. The index_path field shows the active SQLite file.": "Projenizdeki .codewizh/index.sqlite3 dosyasını açın. index_path alanı kullanılan SQLite dosyasını gösterir.",
     "Active SQLite database in the project and migration of existing indexes": "Proje içinde etkin SQLite veritabanı ve mevcut indeksin taşınması",
     "Project SQLite database opened and checked": "Projedeki SQLite dosyası açıldı ve bütünlüğü doğrulandı",
